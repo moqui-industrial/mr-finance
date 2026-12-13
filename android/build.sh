@@ -10,6 +10,7 @@ mkdir -p "$out"
 tmp=$(mktemp -d "$out/tmp.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp"/{res/drawable-nodpi,classes}
+cp -R android/res/. "$tmp/res/"
 cp screen/Finance/butler.png "$tmp/res/drawable-nodpi/"
 "$bt/aapt2" compile --dir "$tmp/res" -o "$tmp/res.zip"
 "$bt/aapt2" link -o "$tmp/app.apk" -I "$platform" --manifest android/AndroidManifest.xml "$tmp/res.zip"

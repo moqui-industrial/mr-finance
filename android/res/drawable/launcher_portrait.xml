@@ -1,0 +1,4 @@
+<!-- The launcher masks the central 72 of 108 dp. The portrait already fills its square. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="16.67%">
+    <bitmap android:src="@drawable/butler" android:gravity="fill" android:filter="true"/>
+</inset>
