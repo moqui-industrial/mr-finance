@@ -22,16 +22,29 @@ The program also accepts PLAID_CLIENT_ID and PLAID_PRODUCTION_SECRET.
 Use `--check` to check institution coverage without starting Link.
 Use `--sandbox` with PLAID_SANDBOX_SECRET for test accounts only.
 
-The viewer listens on loopback. Keep the private launch URL on this computer.
+The viewer listens on loopback. Keep the single-use launch link private.
+The browser holds its viewer key in page memory. Reloading requires a fresh launch.
+The connector removes its Plaid environment variables before opening a browser.
+Prefer the hidden prompts. Environment variables can still be present in your parent shell.
 It requests up to 730 days. It reads all selected accounts and keeps transaction data in memory.
 It preserves the decimal amounts Plaid sends. Credits appear positive and debits negative.
 Posted totals use separate currencies. Transfers count. Pending transactions appear separately from posted totals.
 A refresh can change past rows. The viewer does not write to Mantle or reconcile the ledger.
 
-By default, Ctrl+C also tries to revoke the connection. Closing a browser tab leaves the process running.
+## Closing the viewer
+
+Use **Disconnect** to revoke access at Plaid. Wait for confirmation before closing.
+Use **Close viewer** to clear the display and end the local session.
+After ten minutes without a successful server request, the viewer expires. Reading and filtering do not reset that timer.
+The server checks its own deadline before returning financial data. A suspended browser can delay clearing the display.
+A normal tab close requests shutdown. A browser crash can leave the process running until its deadline.
+By default the connector also attempts revocation on shutdown, including Ctrl+C and timeout.
+A crash or network failure can prevent revocation. Closing the viewer is not proof of revocation.
 After an unexpected exit, check [Plaid Portal](https://my.plaid.com/) for remaining access.
 Use `--remember` with Python keyring and Linux Secret Service to keep the connection across restarts.
 This saves the Plaid item token in your desktop keyring. It does not save the developer secret.
+With this option, closing the viewer leaves the bank connection active by design.
+An unlocked keyring and an open viewer both depend on the security of your desktop account.
 Use **Disconnect** to remove the item.
 
 # Statement exports for sandbox accounts

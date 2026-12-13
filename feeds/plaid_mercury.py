@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import sys
+import time
 import webbrowser
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -190,6 +191,51 @@ def connection(env, client_id, secret, remember):
     return Link(call, state["user"], save, state.get("item"))
 
 
+def elapsed():
+    # Include time asleep on Linux. On other platforms use the monotonic clock.
+    if hasattr(time, "CLOCK_BOOTTIME"):
+        return time.clock_gettime(time.CLOCK_BOOTTIME)
+    return time.monotonic()
+
+
+class LocalViewer(HTTPServer):
+    """One launch, one tab. Only a completed, authorized request renews access."""
+    lifetime = 600
+
+    def __init__(self, link, env, clock=elapsed):
+        super().__init__(("127.0.0.1", 0), Viewer)
+        self.host = "127.0.0.1:" + str(self.server_port)
+        self.link, self.env, self.clock = link, env, clock
+        self.launch = secrets.token_urlsafe(32)
+        self.key = None
+        self.deadline = clock() + self.lifetime
+
+    def get_request(self):
+        sock, address = super().get_request()
+        sock.settimeout(5)
+        return sock, address
+
+    def valid(self, path, key):
+        expected = self.launch if path == "/open" else self.key
+        return (self.clock() < self.deadline and bool(expected) and key.isascii()
+                and secrets.compare_digest(expected, key))
+
+    def end(self):
+        self.deadline = 0
+        self.launch = self.key = None
+        self.link.saved = {}
+        self.link.pending = None
+
+    def run(self):
+        # Block until a request arrives or the single inactivity deadline expires.
+        while (remaining := self.deadline - self.clock()) > 0:
+            self.timeout = remaining
+            self.handle_request()
+
+    def handle_error(self, request, client_address):
+        print("Local viewer request interrupted.", file=sys.stderr)
+
+
 class Viewer(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -217,7 +263,7 @@ class Viewer(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if (self.headers.get("Host") != self.server.host or self.headers.get("Origin") != "http://" + self.server.host
-                or not secrets.compare_digest(self.headers.get("X-Viewer", ""), self.server.key)):
+                or not self.server.valid(self.path, self.headers.get("X-Viewer", ""))):
             return self.reply(b"", code=403)
         try:
             size = int(self.headers["Content-Length"])
@@ -225,7 +271,16 @@ class Viewer(BaseHTTPRequestHandler):
                 raise PlaidError("Invalid request")
             params = json.loads(self.rfile.read(size))
             link = self.server.link
-            if self.path == "/state":
+            if self.server.clock() >= self.server.deadline:
+                return self.reply(b"", code=403)
+            if self.path == "/open":
+                self.server.launch = None
+                self.server.key = secrets.token_urlsafe(32)
+                result = {"key": self.server.key, "idleSeconds": self.server.lifetime}
+            elif self.path == "/close":
+                self.server.end()
+                return self.reply(b'{"closed":true}')
+            elif self.path == "/state":
                 result = {"connected": bool(link.item), "environment": self.server.env}
             elif self.path == "/institutions":
                 result = {"choices": mercury(link.call)}
@@ -243,6 +298,11 @@ class Viewer(BaseHTTPRequestHandler):
             result = {"error": str(error)}
         except Exception:
             result = {"error": "Could not refresh. Check Plaid access, the network and the system keyring."}
+        if self.server.clock() >= self.server.deadline:
+            self.server.end()
+            return self.reply(b"", code=403)
+        if "error" not in result:
+            self.server.deadline = self.server.clock() + self.server.lifetime
         self.reply(json.dumps(result).encode())
 
 
@@ -253,8 +313,12 @@ def main():
     parser.add_argument("--remember", action="store_true", help="Save the Plaid item in the desktop Secret Service")
     args = parser.parse_args()
     env = "sandbox" if args.sandbox else "production"
-    client_id = os.getenv("PLAID_CLIENT_ID")
-    secret = os.getenv("PLAID_" + env.upper() + "_SECRET")
+    # Do not pass Plaid credentials to the process that opens the browser.
+    client_id = os.environ.pop("PLAID_CLIENT_ID", None)
+    credentials = {name: os.environ.pop("PLAID_" + name + "_SECRET", None)
+                   for name in ("SANDBOX", "PRODUCTION")}
+    secret = credentials[env.upper()]
+    del credentials
     if not client_id or not secret:
         if not sys.stdin.isatty():
             raise PlaidError("Set PLAID_CLIENT_ID and PLAID_" + env.upper() + "_SECRET")
@@ -265,15 +329,19 @@ def main():
     if args.check:
         print(json.dumps(mercury(link.call)))
         return
-    with HTTPServer(("127.0.0.1", 0), Viewer) as server:
-        server.host = "127.0.0.1:" + str(server.server_port)
-        server.link, server.key, server.env = link, secrets.token_urlsafe(32), env
-        url = "http://" + server.host + "/#" + server.key
-        if not webbrowser.open(url):
-            print("Open this private link in your local browser:", url)
+    with LocalViewer(link, env) as server:
         try:
-            server.serve_forever()
+            url = "http://" + server.host + "/#" + server.launch
+            if not webbrowser.open(url):
+                if not sys.stdout.isatty():
+                    raise PlaidError("Start the viewer in a private terminal.")
+                print("Open this one-time link in your local browser:", url)
+            del url
+            server.run()
         except KeyboardInterrupt:
+            pass
+        finally:
+            server.end()
             if link.item and not args.remember:
                 try:
                     link.disconnect()

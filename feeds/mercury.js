@@ -1,29 +1,59 @@
 'use strict'
 const el = id => document.getElementById(id)
-const key = location.hash.slice(1) || sessionStorage.getItem('viewer')
-if (key) sessionStorage.setItem('viewer', key)
+let key = location.hash.slice(1)
 history.replaceState(null, '', location.pathname)
-let data, limit = 100
+let data, limit = 100, expiry, idleSeconds, timer, closed = false
+function closeViewer() {
+    if (closed) return
+    closed = true
+    clearTimeout(timer)
+    data = null
+    const message = document.createElement('p')
+    message.textContent = 'Viewer closed. Restart the launcher to open it again.'
+    document.querySelector('main').replaceChildren(message)
+    if (key) fetch('/close', {method:'POST', headers:{'X-Viewer':key}, body:'{}', keepalive:true}).catch(() => {})
+    key = ''
+}
+function renew() {
+    clearTimeout(timer)
+    expiry = Date.now() + idleSeconds * 1000
+    timer = setTimeout(closeViewer, idleSeconds * 1000)
+}
+window.addEventListener('pagehide', closeViewer)
+document.addEventListener('visibilitychange', () => {
+    if (Date.now() >= expiry) closeViewer()
+})
+el('close').onclick = closeViewer
 function node(tag, text) {
     const n = document.createElement(tag)
     n.textContent = text
     return n
 }
 async function api(path, params = {}) {
+    if (closed || !key || Date.now() >= expiry) {
+        closeViewer()
+        throw Error('Viewer closed.')
+    }
     const response = await fetch('/' + path, {method:'POST', headers:{'Content-Type':'application/json','X-Viewer':key},body:JSON.stringify(params)})
-    if (!response.ok) throw Error('Reopen the private link from the launcher.')
+    if (!response.ok || closed || Date.now() >= expiry) {
+        closeViewer()
+        throw Error('Viewer closed.')
+    }
     const result = await response.json()
+    if (closed) throw Error('Viewer closed.')
     if (result.error) throw Error(result.error)
+    if (idleSeconds) renew()
     return result
 }
 async function run(action) {
-    const buttons = document.querySelectorAll('button')
+    const buttons = document.querySelectorAll('button:not(#close)')
     buttons.forEach(b => b.disabled = true)
     el('status').setAttribute('role','status')
     el('status').textContent = 'Checking Plaid…'
     try {
         await action()
     } catch (error) {
+        if (closed) return
         el('status').setAttribute('role','alert')
         el('status').textContent = error.message
     } finally {
@@ -122,12 +152,18 @@ el('disconnect').onclick = () => {
         data = null
         for (const id of ['accounts','filter','rows','totals','checked']) el(id).replaceChildren()
         el('search').value = ''
-        await coverage()
+        connected(false)
+        el('status').textContent = 'Disconnected. Plaid confirmed removal of this connection.'
+        el('start').hidden = !el('bank').length
     })
 }
 el('more').onclick = () => { limit += 100; render() }
 el('filter').onchange = el('search').oninput = () => { limit = 100; render() }
 run(async () => {
+    const session = await api('open')
+    key = session.key
+    idleSeconds = session.idleSeconds
+    renew()
     const state = await api('state')
     el('env').textContent = state.environment === 'production' ? 'Plaid · Read only' : 'Sandbox · Test data'
     if (state.connected) { connected(true); await refresh() }

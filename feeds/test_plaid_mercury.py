@@ -82,3 +82,78 @@ class MercuryTests(unittest.TestCase):
             client('production','fake','fake')('transfer/create')
         with self.assertRaises(PlaidError):
             snapshot(Mock(return_value=ACCOUNTS), 'token', 'other', {})
+
+
+class ViewerLifecycle(unittest.TestCase):
+    def setUp(self):
+        from plaid_mercury import LocalViewer
+        self.clock = 100
+        self.link = Link(Mock(), 'user', Mock(), {'token':'fixture', 'institution':'m'})
+        self.server = LocalViewer(self.link, 'sandbox', clock=lambda: self.clock)
+        self.addCleanup(self.server.server_close)
+
+    def post(self, path, key):
+        import http.client
+        from threading import Thread
+        server = self.server
+        thread = Thread(target=server.handle_request)
+        thread.start()
+        with self.subTest(path=path):
+            conn = http.client.HTTPConnection(server.host, timeout=5)
+            try:
+                conn.request('POST', path, '{}', {'Origin':'http://' + server.host, 'X-Viewer':key})
+                response = conn.getresponse()
+                self.assertEqual(response.getheader('Cache-Control'), 'no-store')
+                body = response.read()
+                self.assertNotIn(b'fixture', body)
+                return response.status, json.loads(body or '{}')
+            finally:
+                conn.close()
+                thread.join()
+
+    def test_single_launch_and_close(self):
+        launch = self.server.launch
+        status, session = self.post('/open', launch)
+        self.assertEqual(status, 200)
+        self.assertIsNone(self.server.launch)
+        self.assertEqual(self.post('/open', launch)[0], 403)
+        key = session['key']
+        self.assertTrue(self.post('/state', key)[1]['connected'])
+        self.link.saved = {'rows': {'sample': {}}}
+        self.assertEqual(self.post('/close', key)[0], 200)
+        self.assertIsNone(self.server.key)
+        self.assertEqual(self.link.saved, {})
+        self.assertFalse(self.server.valid('/state', key))
+
+    def test_expiry_is_enforced_by_server(self):
+        key = self.post('/open', self.server.launch)[1]['key']
+        self.clock += 599
+        self.assertEqual(self.post('/state', key)[0], 200)
+        self.clock += 600
+        self.assertEqual(self.post('/refresh', key)[0], 403)
+        self.link.call.assert_not_called()
+
+    def test_expired_response_is_discarded(self):
+        key = self.post('/open', self.server.launch)[1]['key']
+        def delayed():
+            self.clock += 610
+            self.link.saved = {'rows': {'private': {}}}
+            return self.link.saved
+        self.link.refresh = delayed
+        self.assertEqual(self.post('/refresh', key), (403, {}))
+        self.assertEqual(self.link.saved, {})
+
+    def test_browser_does_not_inherit_developer_settings(self):
+        import os
+        from unittest.mock import patch
+        from plaid_mercury import main
+        env = dict(PLAID_CLIENT_ID='client', PLAID_PRODUCTION_SECRET='private', PLAID_SANDBOX_SECRET='test')
+        def launch(url):
+            self.assertTrue(url.startswith('http://127.0.0.1:'))
+            self.assertFalse(set(env).intersection(os.environ))
+            return True
+        with patch.dict(os.environ, env), patch('sys.argv',['viewer']), patch('webbrowser.open',launch), \
+                patch('plaid_mercury.LocalViewer.run',side_effect=KeyboardInterrupt), \
+                patch('plaid_mercury.connection',return_value=self.link):
+            main()
+        self.link.call.assert_called_once_with('item/remove',access_token='fixture')
