@@ -10,12 +10,15 @@ The [workflow guide](plan/workflows.md) covers reports, goals, rules and posting
 3. Return to the installer. Tap **Install**, then **Open**. You can turn off the browser permission now.
 4. In Obtainium, tap **Add App**. Paste `https://github.com/moqui/mr-finance` into **App source URL**.
 5. Tap **Add**, then **Install**. If prompted, allow installs from Obtainium and return to confirm.
-6. Open **Mr. Finance**. Enter your server address and tap **Open dashboard**.
-7. Sign in and select your organization in Banking. Use Obtainium for updates.
+6. Open **Mr. Finance**. Enter the MR Moqui server address and your account details.
+7. Choose **This is my device** or **Shared device**. Tap **Sign in**.
+8. Select an organization in Banking. Return to Finance and tap **Check again**.
 
-The app opens the Finance screen in an Android Custom Tab or your default browser.
-Return to the setup screen with Back to change servers. The app remembers only the server address.
-The browser handles sign-in, downloads and uploads. The server must be online.
+The ARM64 Android build uses MR Moqui's mobile client and its sign-in screen.
+After an update from the browser version, sign in again. Browser sessions stay in the browser.
+The shared mobile client includes communication features and requests their permissions. Banking does not require access to contacts, microphone or location.
+Finance needs a network connection. Without an active organization, it shows setup instructions.
+The [Mercury setup guide](feeds/README.md) explains the separate read-only Plaid connection.
 
 ## Server
 
@@ -34,7 +37,9 @@ The hosted component does not import live Plaid records.
 
 ## Build the APK
 
-Use a JDK, Android SDK platform 36, build tools 36.0.0 and zip.
+Set MR_MOQUI to a checkout of [MR Moqui](https://github.com/moqui/mr-moqui/tree/7068eaabde0173ce8c41b0b428a8a365e0a779b7).
+Follow the [Android build instructions](https://github.com/moqui/mr-moqui/blob/7068eaabde0173ce8c41b0b428a8a365e0a779b7/crates/moqui-mobile/README.md).
+Use Android SDK build tools 36.0.0 for signature checks.
 Set ANDROID_HOME to your SDK directory. Set FINANCE_KEYS to a private directory outside the checkout.
 Create the signing key once. Keep secure backups of both files for future updates.
 
@@ -48,5 +53,5 @@ keytool -genkeypair -alias finance -keystore "$FINANCE_KEYS/app.jks" \
 android/build.sh
 ```
 
-Increase both version fields in the Android manifest for each update.
+Increase the version and code in `android/build.sh` for each update.
 Publish the verified APK from `build/` as the single APK on the matching GitHub release.

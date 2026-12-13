@@ -4,8 +4,8 @@
         <button class="mrf-toggle" aria-label="Navigation" :aria-expanded="menu" @click="menu=!menu"><q-icon name="sym_o_menu" size="24px"/></button>
         <img :src="icon" width="29" height="29" alt="Mr. Finance">
         <strong>{{title(tab)}}</strong>
-        <label class="mrf-month"><q-icon name="sym_o_calendar_month" size="20px"/>
-            <span>{{monthLabel}}</span><input v-if="!demo" type="month" aria-label="Month" :value="month" :disabled="busy || demo" @change="load($event.target.value)">
+        <label class="mrf-month" v-if="r"><q-icon name="sym_o_calendar_month" size="20px"/>
+            <span>{{monthLabel}}</span><input type="month" aria-label="Month" :value="month" :disabled="busy" @change="load($event.target.value)">
         </label>
     </header>
     <nav aria-label="Finance" :class="{expanded:menu}">
@@ -18,13 +18,30 @@
     <button v-if="menu" class="mrf-scrim" aria-label="Close menu" @click="menu=false"></button>
     <main>
     <div class="mrf-status" v-if="r">
-        <span>{{demo?'Sample data · No bank connected':organization+' · Development'}}</span>
-        <button v-if="demo" @click="go('Banking')">Set up accounts ›</button>
-        <span v-else>USD</span>
+        <span>{{organization}}</span><span>USD · Development</span>
     </div>
     <p v-if="error" role="alert">{{error}} <button @click="load(month)">Retry</button></p>
     <q-linear-progress v-if="busy" indeterminate></q-linear-progress>
     <p v-if="notice" role="status">{{notice}}</p>
+    <section v-if="needsOrganization && !r && !busy" class="mrf-setup">
+        <h2>{{tab==='Overview'?'No organization selected':title(tab)}}</h2>
+        <p>There are no books to display. Select an organization in Banking. If the list is empty, your administrator must link your account to one.</p>
+        <a class="mrf-action" href="/qapps/Accounting/Banking">Open Banking</a>
+        <button @click="load('')">Check again</button>
+    </section>
+    <section v-if="!busy && (needsOrganization || tab==='Banking')" class="mrf-setup">
+        <h2>Mercury through Plaid</h2>
+        <p>Live balances and transactions are available only in the separate desktop viewer. They do not sync into these books.</p>
+        <ol>
+            <li>Enable production Transactions and Hosted Link in your <a href="https://dashboard.plaid.com/developers/keys" target="_blank" rel="noopener noreferrer">Plaid dashboard</a>.</li>
+            <li>On your computer, <a href="https://github.com/moqui/mr-finance/archive/refs/heads/master.zip" target="_blank" rel="noopener noreferrer">download Mr. Finance</a> and extract the ZIP.</li>
+            <li>Open a terminal in the extracted folder. Run <code>python3 feeds/plaid_mercury.py</code> with Python 3.10 or later.</li>
+            <li>Enter the client ID and production secret only in the terminal prompts.</li>
+            <li>Choose Mercury, then Prepare connection and Open Plaid. Approve your accounts in Plaid.</li>
+            <li>Return to the viewer. Select Finish connection, then Refresh.</li>
+        </ol>
+        <small>Do not enter bank credentials or real statements in this development app.</small>
+    </section>
     <template v-if="r">
         <p v-if="r.otherCurrencies.length" class="mrf-notice">USD totals omit lines in {{r.otherCurrencies.join(', ')}}.</p>
         <p v-if="!r.transactions.length && tab==='Overview'">No imported activity for this month. Check statement coverage before relying on totals.</p>
@@ -58,12 +75,6 @@
                         </template>
                     </div>
                 </div>
-            </div>
-            <div v-if="demo">
-                <h2>Set up accounts</h2>
-                <p>These examples are read-only. Choose an organization in Banking. If none appear, your account needs an organization assignment.</p>
-                <a class="mrf-action" href="/qapps/Accounting/Banking">Open Banking</a>
-                <button @click="load('')">Check again</button>
             </div>
             <h2>Statement center</h2>
             <p>Use sample statements only. Live Plaid access is unavailable here.</p>
@@ -106,7 +117,7 @@
             <p v-if="currentWorth.missing" class="mrf-notice">{{currentWorth.missing}} bank accounts lack a dated balance. The total is incomplete.</p>
             <small>Latest known value through each month. Manual values carry forward until replaced.</small>
             <div class="mrf-bars">
-                <button v-for="point in r.worth" :title="point.month+' · '+(point.net==null?'Unknown':money(point.net))" :disabled="demo" @click="load(point.month)">
+                <button v-for="point in r.worth" :title="point.month+' · '+(point.net==null?'Unknown':money(point.net))" @click="load(point.month)">
                     <i :class="{loss:Number(point.net)<0}" :style="{height:point.net==null?'0':Math.max(2,100*Math.abs(point.net)/peakWorth)+'px'}"></i>
                     {{point.month.slice(5)}}
                 </button>
@@ -213,7 +224,7 @@
         <section v-if="tab==='Cash Flow'">
             <div class="mrf-row"><h2>Cash flow · 3 months</h2><a :href="banking+'BankRules'">Matching rules ↗</a></div>
             <div class="mrf-trend"><span>Month</span><span>Inflow</span><span>Spent</span><span>Net</span></div>
-            <button v-for="period in r.trend" :key="period.month" class="mrf-trend" :disabled="demo" @click="load(period.month)">
+            <button v-for="period in r.trend" :key="period.month" class="mrf-trend" @click="load(period.month)">
                 <span>{{period.month}}</span><span>{{money(period.income)}}</span><span>{{money(period.spending)}}</span>
                 <b>{{money(period.net)}}</b>
             </button>
@@ -373,7 +384,7 @@ module.exports = {
         notice:'',position:{name:'',type:'Asset',value:''},split:false,splitCategory:'',splitAmount:'',details:{},newCategory:'',
         autoImport:false,pending:null,review:null,destination:'',format:'SifCsv',statement:'',calendarMonth:'',reportBank:'',reportStart:'',reportEnd:'',drill:'',group:'Category',
         ledger:null,secondAccount:null,offset:null,glSearch:'',choices:[],preview:null,
-        demo:false,menu:false,period:6,
+        needsOrganization:false,menu:false,period:6,
         tabs:['Overview','Accounts','Transactions','Cash Flow','Budget','Reports','Recurring','Goals','Net worth','Rules','Banking'],
         icons:['home','layers','credit_card','bar_chart','map','pie_chart','event_repeat','target','monitoring','rule','account_balance'],account:'',category:'',search:'',status:'',count:50,
         selected:null,remember:false,choice:'',dialog:false}},
@@ -443,25 +454,6 @@ module.exports = {
     methods:{
         title(item){return item==='Overview'?'Dashboard':item},
         go(item){this.tab=item;this.menu=false;this.$refs.viewport.scrollTop=0},
-        sample(){
-            const month='2026-12'
-            const transactions=[
-                ['12','Market',-18.23,'Uncategorized'],['10','Consulting',250,'Income'],
-                ['08','Hosting',-14.83,'Services'],['05','Bookshop',-15,'Uncategorized'],['02','Cafe',-3,'Food']
-            ].map(([d,name,amount,category])=>({day:month+'-'+d,fitId:d,name,amount,category,details:{},bank:'Sample checking',paymentMethodId:'checking',state:'open'}))
-            const activity=[...transactions,{...transactions[0],day:'2026-11-12',amount:-12}]
-            const worth=[780,905,1080,975,1250,1274,1450,1605,1580,1812,1800,1998.94].map((net,i)=>{
-                const date='2026-'+String(i+1).padStart(2,'0')
-                return {month:date,assets:net,debt:0,net,items:[{name:'Sample checking',type:'Bank',amount:net,month:date}]}
-            })
-            const budget=[['Uncategorized',33.23,100],['Services',14.83,50],['Food',3,75]].map(([label,spent,limit])=>({label,spent,limit,left:limit-spent}))
-            return {month,transactions,activity,worth,budget,editable:false,otherCurrencies:[],rules:[],recurring:[],
-                income:250,spending:51.06,net:198.94,categories:['Income','Transfer',...budget.map(b=>b.label)],
-                buckets:budget.map((b,i)=>({...b,bucket:['Flexible','Fixed','Non-monthly'][i]})),
-                accounts:[{id:'checking',label:'Sample checking',currency:'USD',balance:1998.94,date:'2026-12-12',open:5,goal:'Reserve',target:3000,targetMonth:'2027-06'}],
-                trend:[{month:'2026-10',income:0,spending:0,net:0},{month:'2026-11',income:0,spending:12,net:-12},{month,income:250,spending:51.06,net:198.94}]}
-        },
-
         money(amount,currency){return new Intl.NumberFormat('en-US',{style:'currency',currency:currency||'USD'}).format(amount)},
         showLines(category,account){this.go('Transactions');Object.assign(this,{category,account,tab:'Transactions',search:'',status:'',count:50})},
         edit(line){
@@ -577,7 +569,7 @@ module.exports = {
             const quote=v=>typeof v==='number'?v.toFixed(2):'"'+String(v).replace(/^([\s]*[=@+\-])/,"'$1").replace(/"/g,'""')+'"'
             const rows=data.map(row=>row.map(quote).join(','))
             const a=document.createElement('a')
-            a.download=(this.demo?'sample-':'')+name+'-'+this.month+'.csv'
+            a.download=name+'-'+this.month+'.csv'
             a.href=URL.createObjectURL(new Blob([[headers.join(','),...rows].join('\r\n')],{type:'text/csv'}))
             a.click()
             URL.revokeObjectURL(a.href)
@@ -592,6 +584,7 @@ module.exports = {
         async load(month){
             this.busy=true
             this.error=''
+            this.needsOrganization=false
             this.r=null
             this.account=this.reportBank=this.category=this.search=this.status=this.drill=""
             try{
@@ -601,11 +594,8 @@ module.exports = {
                 // Older servers report missing organization selection as a validation error.
                 if(response.status===400 && data.errors==='Choose an active organization first')data.needsOrganization=true
                 else if(!response.ok)throw Error('Report unavailable')
-                this.demo=data.needsOrganization===true
-                if(this.demo){
-                    data.report=this.sample()
-                    data.organization='Sample data'
-                }
+                this.needsOrganization=data.needsOrganization===true
+                if(this.needsOrganization)return
                 if(!data.report)throw Error('No report')
                 this.r=data.report
                 this.month=data.report.month
@@ -728,4 +718,8 @@ module.exports = {
     .mrf form{width:100%}
     .mrf-wealth svg{height:135px}
 }
+.mrf-setup{max-width:720px;margin:12px auto}
+.mrf-setup ol{padding-left:20px;margin-bottom:18px}
+.mrf-setup li{padding:4px 0 6px}
+.mrf-setup code{display:block;margin:8px 0;background:#f6f5f3;padding:9px;border-radius:6px;font-size:13px;overflow-wrap:anywhere}
 </style>

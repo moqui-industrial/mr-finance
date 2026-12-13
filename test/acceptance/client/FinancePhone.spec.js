@@ -20,7 +20,7 @@ feature("a phone shows cash flow and account actions without sideways scrolling"
                 title + " must fit the phone"
             )
         }
-        // A user without an active organization can still explore the read-only screens.
+        // A user without an active organization sees setup instructions without invented balances.
         page.evaluate(() => {
             const original = window.fetch
             window.fetch = (url, options) => {
@@ -32,11 +32,11 @@ feature("a phone shows cash flow and account actions without sideways scrolling"
             month.value = "2026-12"
             return month.dispatchEvent(new Event("change", {bubbles:true}))
         })
-        page.waitFor(() => document.querySelector(".mrf")?.innerText.includes("Sample data"))
+        page.waitFor(() => document.querySelector(".mrf")?.innerText.includes("Mercury through Plaid"))
         page.getByRole("button", {name:"Dashboard", exact:true}).click()
-        page.waitFor(() => document.querySelector(".mrf")?.innerText.includes("$1,998.94 net worth"))
-        page.getByRole("button", {name:"View all ›", exact:true}).click()
-        page.getByLabel("Search merchants").fill("Consulting")
-        page.waitFor(() => document.querySelector(".mrf")?.innerText.includes("$250.00"))
+        page.getByRole("link", {name:"Open Banking", exact:true}).isVisible()
+        page.evaluate(() => !document.querySelector(".mrf").innerText.includes("$") && !document.querySelector(".mrf-wealth"))
+        page.getByRole("button", {name:"Transactions", exact:true}).click()
+        page.evaluate(() => !document.querySelector(".mrf-entry") && document.querySelector(".mrf").scrollWidth <= 390)
     }
 })

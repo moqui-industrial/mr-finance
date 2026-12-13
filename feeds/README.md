@@ -3,14 +3,19 @@
 Run the standalone viewer on your own computer with Python 3.10 or later.
 The MR Moqui development server must stay free of real data and credentials.
 
-1. Enable Transactions and Hosted Link for your production Plaid app.
-2. Run `python3 -B plaid_mercury.py` from this directory.
-3. Enter the client ID and production secret at the hidden terminal prompts.
-4. Check the Mercury entry. Select **Prepare connection**, then **Open Plaid**.
-5. Select Mercury in Plaid. Authorize the accounts to include.
-6. Return to the viewer. Select **Finish connection**.
-7. Select **Refresh** to request updates. Plaid and Mercury control the available history and update time.
-8. Select **Disconnect** to revoke this connection before closing the terminal.
+1. [Sign in to Plaid](https://dashboard.plaid.com/) or [create an account](https://dashboard.plaid.com/signup).
+2. Check **Build → Keys** for production access to Transactions. The [Trial plan](https://support.plaid.com/hc/en-us/articles/39994173227159-What-is-the-Plaid-Trial-plan) supports real accounts for eligible developers.
+3. Run `python3 -B plaid_mercury.py --check` to check Mercury coverage before creating a connection.
+4. Run `python3 -B plaid_mercury.py` from this directory.
+5. Enter the client ID and production secret at the hidden terminal prompts.
+6. Check the Mercury entry. Select **Prepare connection**, then **Open Plaid**.
+7. Select Mercury in Plaid. Authorize the accounts to include.
+8. Return to the viewer. Select **Finish connection**.
+9. Select **Refresh** to request updates. Plaid and Mercury control the available history and update time.
+10. Select **Disconnect** to revoke this connection before closing the terminal.
+
+Plaid Trial counts new connections, even after you disconnect. The limit is ten Items.
+On Linux, use `--remember` with Secret Service to reuse a connection between launches.
 
 Use [Plaid developer keys](https://dashboard.plaid.com/developers/keys). Never enter bank credentials in the terminal.
 The program also accepts PLAID_CLIENT_ID and PLAID_PRODUCTION_SECRET.
