@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/xml-screen-3.xsd"
+        default-menu-title="Cash flow" render-modes="vue,qvue,tui" server-static="vue,qvue">
+    <transition name="summary" method="get" read-only="true">
+        <actions><script><![CDATA[
+            const org = activeOrgId || (userOrgIds?.length===1 ? userOrgIds[0] : null)
+            if (!org) ec.message.addError("Choose an active organization first")
+            const out = org && ec.service.sync().name("ironstone.accounting.FinanceServices.get#CashFlow")
+                .parameters({organizationPartyId:org,month:month||null}).call()
+            ec.web.sendJsonResponse(ec.message.hasError() ? {} : {report:out.report, organization:activeOrg?.organizationName || org})
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="save" method="post">
+        <actions><script><![CDATA[
+            const org = activeOrgId || (userOrgIds?.length===1 ? userOrgIds[0] : null)
+            if (!org || organizationPartyId !== org) ec.message.addError("Reload the active organization")
+            else ec.service.sync().name("ironstone.accounting.FinanceServices.save#Plan").parameters({
+                organizationPartyId:org,month:month,kind:kind,label:label,amount:amount||null,
+                fitId:fitId||null,paymentMethodId:paymentMethodId||null,remember:remember||null,details:details||null
+            }).call()
+            ec.web.sendJsonResponse({saved:!ec.message.hasError()})
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="workflow" method="post">
+        <actions><script><![CDATA[
+            const org = activeOrgId || (userOrgIds?.length===1 ? userOrgIds[0] : null)
+            if (!org || organizationPartyId !== org) ec.message.addError("Reload the active organization")
+            else {
+                const out = ec.service.sync().name("ironstone.accounting.FinanceServices.run#Workflow")
+                    .parameters({organizationPartyId:org, operation:operation, payload:payload}).call()
+                if (!ec.message.hasError()) ec.web.sendJsonResponse({result:out.result})
+            }
+            if (ec.message.hasError()) ec.web.sendJsonResponse({})
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <widgets>
+        <render-mode>
+            <text type="qvue" location="component://mr-home/screen/Finance/Overview.qvue" template="false"/>
+            <text type="tui"><![CDATA[${JSON.stringify([{t:"dynamicContainer",id:"FinanceSummary",url:sri.buildUrl("../Summary").getUrlWithParams()}])}]]></text>
+        </render-mode>
+    </widgets>
+</screen>

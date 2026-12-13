@@ -1,0 +1,123 @@
+# Mercury through Plaid
+
+Run the standalone viewer on your own computer with Python 3.10 or later.
+The MR Moqui development server must stay free of real data and credentials.
+
+1. Enable Transactions and Hosted Link for your production Plaid app.
+2. Run `python3 -B plaid_mercury.py` from this directory.
+3. Enter the client ID and production secret at the hidden terminal prompts.
+4. Check the Mercury entry. Select **Prepare connection**, then **Open Plaid**.
+5. Select Mercury in Plaid. Authorize the accounts to include.
+6. Return to the viewer. Select **Finish connection**.
+7. Select **Refresh** to request updates. Plaid and Mercury control the available history and update time.
+8. Select **Disconnect** to revoke this connection before closing the terminal.
+
+Use [Plaid developer keys](https://dashboard.plaid.com/developers/keys). Never enter bank credentials in the terminal.
+The program also accepts PLAID_CLIENT_ID and PLAID_PRODUCTION_SECRET.
+Use `--check` to check institution coverage without starting Link.
+Use `--sandbox` with PLAID_SANDBOX_SECRET for test accounts only.
+
+The viewer listens on loopback. Keep the private launch URL on this computer.
+It requests up to 730 days. It reads all selected accounts and keeps transaction data in memory.
+It preserves the decimal amounts Plaid sends. Credits appear positive and debits negative.
+Posted totals use separate currencies. Transfers count. Pending transactions appear separately from posted totals.
+A refresh can change past rows. The viewer does not write to Mantle or reconcile the ledger.
+
+By default, Ctrl+C also tries to revoke the connection. Closing a browser tab leaves the process running.
+After an unexpected exit, check [Plaid Portal](https://my.plaid.com/) for remaining access.
+Use `--remember` with Python keyring and Linux Secret Service to keep the connection across restarts.
+This saves the Plaid item token in your desktop keyring. It does not save the developer secret.
+Use **Disconnect** to remove the item.
+
+# Statement exports for sandbox accounts
+
+Use synthetic data only. Run the exporter with Python 3.10 or newer from this directory.
+Run `python3 -B -m unittest -v` to check both adapters without credentials.
+
+Use a private directory outside the checkout for the JSON state and CSV output.
+The state contains unencrypted account and transaction data. Never commit either file.
+Use a distinct state file per account. Run one export at a time for that file.
+
+## Mercury
+
+1. Create a read-only [sandbox token](https://docs.mercury.com/docs/using-mercury-sandbox). Supply it as MERCURY_SANDBOX_TOKEN.
+2. Run `python3 statement.py mercury` to list accounts and balances.
+3. Select a USD deposit account. Substitute its ID and the date range below.
+
+```sh
+umask 077
+python3 statement.py mercury --account "$ACCOUNT" --start 2026-01-01 --end 2026-01-31 --state "$HOME/mercury-demo.json" > "$HOME/mercury-demo.csv"
+```
+
+Repeat the original date range to catch status changes. Only sent transactions with posting dates enter the CSV.
+The exporter uses the date part of postedAt. Check the date against the statement near midnight.
+It cannot detect records that disappear without a status update.
+
+## Mountain America Credit Union and Bluevine
+
+1. Supply PLAID_CLIENT_ID and PLAID_SANDBOX_SECRET from the operator's Plaid sandbox.
+2. Run `python3 statement.py macu` or `python3 statement.py bluevine`.
+3. Check the exact institution and login type. Stop if the correct institution is absent.
+4. Use [Plaid Sandbox](https://plaid.com/docs/api/sandbox/) to create and exchange a sandbox public token for Transactions.
+5. Supply the result as PLAID_SANDBOX_ACCESS_TOKEN.
+6. Run `python3 statement.py macu --institution "$INSTITUTION"` to list USD deposit accounts.
+7. Select an account. Use the corresponding bank name and a different state path for Bluevine.
+
+```sh
+umask 077
+python3 statement.py macu --institution "$INSTITUTION" --account "$ACCOUNT" --state "$HOME/macu-demo.json" > "$HOME/macu-demo.csv"
+```
+
+[Plaid sync](https://plaid.com/docs/api/products/transactions/) may return an empty first update. Retry after the provider reports the data is ready.
+Sandbox availability does not establish production coverage. The commands do not implement consent or production Link.
+
+## Review
+
+Open Accounts in Mr. Finance. Select Import statement. Choose the matching account and CSV.
+Check the date, amount, description and reference fields. Compare the preview with the sample statement before committing.
+CSV has no account validation. Selecting the wrong account will put the lines in the wrong books.
+
+The exporter writes the full saved snapshot, minus corrections. It hashes each provider ID and account binding into Reference.
+Mantle includes the reference and row content in its import key. Repeating an unchanged file detects duplicates.
+A changed or removed posted row stays in the JSON corrections map. Review it against prior imports in Accounting.
+No exporter operation removes an existing bank line, reverses a journal or updates a statement balance.
+Resolve corrections manually before relying on totals. Retain the state file between exports.
+
+## Account-bound inbox
+
+Use the organization and method identifiers shown on the Banking tab.
+Keep the provider state directory private and separate from the inbox.
+Append these arguments to the single-account commands above. Remove the CSV output redirection.
+
+```sh
+--inbox ../../../../tmp/mr-finance --organization "$ORG" --method "$METHOD"
+```
+
+From this directory the runtime inbox is `../../../../tmp/mr-finance` only when installed under the runtime components directory.
+The operator must select a different payment method for each source. Files contain synthetic activity and balance data.
+They do not contain the access token or provider cursor.
+Choose Review local snapshot. Verify the source, institution and account. Confirm the destination.
+Enable automatic import to ingest later snapshots when a treasury user opens Mr. Finance.
+Use Pause imports on Banking to disable it. Existing matches and journals remain unchanged.
+
+A correction stops ingestion for that account. Inspect the old and new rows.
+Resolve posted differences through Accounting. Use a fresh synthetic test account for a new rehearsal.
+The provider balance is informational. A reconciled statement supplies the accounting balance.
+
+## Refresh all three sandbox sources
+
+Place a JSON file outside the checkout. Use your sandbox identities in place of the example values.
+
+```json
+[
+  {"bank":"mercury","account":"example-uuid","organization":"Example","method":"BankOne","start":"2026-01-01"},
+  {"bank":"macu","account":"example-account","institution":"example-institution","organization":"Example","method":"BankTwo"},
+  {"bank":"bluevine","account":"example-account","institution":"example-institution","organization":"Example","method":"BankThree"}
+]
+```
+
+Set MERCURY_SANDBOX_TOKEN, PLAID_CLIENT_ID, PLAID_SANDBOX_SECRET, MACU_SANDBOX_ACCESS_TOKEN and BLUEVINE_SANDBOX_ACCESS_TOKEN outside Moqui.
+Run `python3 -B refresh.py "$HOME/private/accounts.json"` from this directory.
+It runs once. A local scheduler can call the same command with the same environment. Avoid overlapping runs.
+The exporter keeps a separate state file per destination next to the configuration. Failed sources do not block other sources.
+It refreshes the account files before the app imports them. It never writes journals.

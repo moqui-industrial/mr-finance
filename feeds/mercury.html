@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mercury · Mr. Finance</title><link rel="icon" href="/icon.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6f0;color:#183d38;font:16px/1.5 system-ui;font-variant-numeric:tabular-nums}
+main,header{width:min(100% - 32px,1060px);margin:auto}nav{background:#103732;color:#fff}
+header,.bar,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:14px 0;font:24px Georgia}
+small,#status{color:#536965;font:14px/1.6 system-ui}header small{margin-left:auto;color:#f3cc84}
+h1,h2{font:normal clamp(32px,5vw,48px) Georgia;margin:32px 0 16px}h2{font-size:26px;margin:0 0 12px}
+button,a,select,input{font:inherit;padding:11px 16px;border:1px solid #cdd8d4;border-radius:10px;background:white;color:inherit;max-width:100%}
+button,a{cursor:pointer;font-weight:600}a,.primary{background:#116555;color:white;text-decoration:none}button:disabled{opacity:.6}
+section,article{background:white;border:1px solid #dee4dc;border-radius:18px;padding:clamp(14px,3vw,28px);margin:16px 0;overflow-wrap:anywhere}
+#accounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:12px}
+article{margin:0}strong{font-size:24px;display:block;margin:8px 0}.line{padding:14px 0;border-top:1px solid #e5e9e3}
+.line div{flex:1;min-width:140px}.line b{max-width:100%}.credit{color:#087358}
+#totals{margin:20px 0}#status[role=alert]{color:#952d17}main{padding-bottom:50px}
+</style>
+<nav><header><img width="48" height="48" src="/icon.png" alt="">Mr. Finance<small id="env"></small></header></nav>
+<main>
+<h1>Mercury</h1>
+<p id="status" aria-live="polite">Checking connection…</p>
+<section id="setup" hidden>
+<h2>Connect with Plaid</h2>
+<p>Choose Mercury in Plaid and authorize the accounts you want to see. Mr. Finance can read balances and transactions. It cannot move money.</p>
+<div class="bar"><select id="bank" aria-label="Institution"></select><button id="start" class="primary">Prepare connection</button><button id="retry">Check coverage</button></div>
+<div id="authorize" hidden><p>Open Plaid in a new tab. Return here after you approve access.</p>
+<div class="bar"><a id="link" rel="noreferrer noopener" target="_blank">Open Plaid ↗</a><button id="finish">Finish connection</button></div></div>
+</section>
+<div id="connected" hidden>
+<div class="bar"><button id="refresh" class="primary">Refresh</button><button id="disconnect">Disconnect</button></div>
+<p><small id="checked"></small></p><div id="accounts"></div>
+<section><h2>Transactions</h2>
+<div class="bar"><select id="filter" aria-label="Account"></select><input type="search" id="search" placeholder="Search transactions" aria-label="Search transactions"></div>
+<p id="totals"></p><div id="rows"></div><button id="more" hidden>Show more</button></section></div>
+<small>Read-only access through Plaid · Balances can lag bank activity. Posted totals exclude pending transactions and include transfers.</small>
+</main><script src="/view.js"></script></html>

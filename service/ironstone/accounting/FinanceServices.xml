@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/service-definition-3.xsd">
+    <service verb="get" noun="CashFlow" allow-remote="false">
+        <in-parameters>
+            <parameter name="organizationPartyId" required="true"/>
+            <parameter name="month"/>
+        </in-parameters>
+        <out-parameters><parameter name="report" type="Map"/></out-parameters>
+        <actions>
+            <set field="report" from="ec.resource.script('component://mr-home/service/ironstone/accounting/Finance.js').report(context)"/>
+        </actions>
+    </service>
+    <service verb="save" noun="Plan" allow-remote="false">
+        <in-parameters>
+            <parameter name="organizationPartyId" required="true"/>
+            <parameter name="kind" required="true"/>
+            <parameter name="month"/>
+            <parameter name="label" required="true"/>
+            <parameter name="amount"/>
+            <parameter name="paymentMethodId"/>
+            <parameter name="fitId"/>
+            <parameter name="remember"/>
+            <parameter name="details"/>
+        </in-parameters>
+        <actions>
+            <script>ec.resource.script('component://mr-home/service/ironstone/accounting/Finance.js').save(context)</script>
+        </actions>
+    </service>
+    <service verb="run" noun="Workflow" allow-remote="false">
+        <in-parameters>
+            <parameter name="organizationPartyId" required="true"/>
+            <parameter name="operation" required="true"/>
+            <parameter name="payload" allow-html="any" required="true"/>
+        </in-parameters>
+        <out-parameters><parameter name="result" type="Map"/></out-parameters>
+        <actions>
+            <set field="result" from="ec.resource.script('component://mr-home/service/ironstone/accounting/Workflow.js').run(context)"/>
+        </actions>
+    </service>
+</services>
