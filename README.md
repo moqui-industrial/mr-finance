@@ -10,7 +10,7 @@ The [workflow guide](plan/workflows.md) covers reports, goals, rules and posting
 3. Return to the installer. Tap **Install**, then **Open**. You can turn off the browser permission now.
 4. In Obtainium, tap **Add App**. Paste `https://github.com/moqui/mr-finance` into **App source URL**.
 5. Tap **Add**, then **Install**. If prompted, allow installs from Obtainium and return to confirm.
-6. Open **Mr. Finance**. Enter your server address and tap **Open Mr. Finance**.
+6. Open **Mr. Finance**. Enter your server address and tap **Open dashboard**.
 7. Sign in and select your organization in Banking. Use Obtainium for updates.
 
 The app opens the Finance screen in an Android Custom Tab or your default browser.

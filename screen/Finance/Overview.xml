@@ -17,7 +17,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="summary" method="get" read-only="true">
         <actions><script><![CDATA[
             const org = activeOrgId || (userOrgIds?.length===1 ? userOrgIds[0] : null)
-            if (!org) ec.message.addError("Choose an active organization first")
+            if (!org) { ec.web.sendJsonResponse({needsOrganization:true}); return }
             const out = org && ec.service.sync().name("ironstone.accounting.FinanceServices.get#CashFlow")
                 .parameters({organizationPartyId:org,month:month||null}).call()
             ec.web.sendJsonResponse(ec.message.hasError() ? {} : {report:out.report, organization:activeOrg?.organizationName || org})

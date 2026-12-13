@@ -1,38 +1,28 @@
 <template>
-<div class="mrf">
+<div class="mrf" ref="viewport" @keydown.esc="menu=false">
     <header>
-        <img :src="icon" width="52" height="52" alt="">
-        <div><strong>Mr. Finance</strong><small>{{ organization }} · USD</small></div>
-        <input type="month" aria-label="Month" :value="month" :disabled="busy" @change="load($event.target.value)">
+        <button class="mrf-toggle" aria-label="Navigation" :aria-expanded="menu" @click="menu=!menu"><q-icon name="sym_o_menu" size="24px"/></button>
+        <img :src="icon" width="29" height="29" alt="Mr. Finance">
+        <strong>{{title(tab)}}</strong>
+        <label class="mrf-month"><q-icon name="sym_o_calendar_month" size="20px"/>
+            <span>{{monthLabel}}</span><input v-if="!demo" type="month" aria-label="Month" :value="month" :disabled="busy || demo" @change="load($event.target.value)">
+        </label>
     </header>
-    <nav v-if="r" aria-label="Finance">
-        <button v-for="item in tabs" :key="item" :aria-pressed="tab===item" @click="tab=item">{{item}}</button>
+    <nav aria-label="Finance" :class="{expanded:menu}">
+        <div class="mrf-brand"><img :src="icon" width="32" height="32" alt="">Mr. Finance</div>
+        <button v-for="(item,i) in tabs" :key="item" :class="{primaryTab:i<5}" :aria-pressed="tab===item" @click="go(item)">
+            <q-icon :name="'sym_o_'+icons[i]" size="22px"/>{{title(item)}}
+        </button>
+        <a class="mrf-exit" href="/qapps/"><q-icon name="sym_o_apps" size="20px"/> All applications</a>
     </nav>
-    <p class="mrf-notice">Development only · Use sample data. Live bank connections are off.</p>
-    <section v-if="error">
-        <h2>Set up your books</h2>
-        <p role="alert">{{error}}</p>
-        <p>Open Banking and select your organization. If the list is empty, ask the administrator to link your account to an organization.</p>
-        <div class="mrf-row">
-            <a href="/qapps/Accounting/Banking">Open Banking</a>
-            <button @click="load(month)">Reload accounts</button>
-        </div>
-    </section>
-    <section v-if="error">
-        <details>
-            <summary>View sample cash flow report · Demo data</summary>
-            <h2>October – December 2026</h2>
-            <p>Example only. These figures do not come from your bank. Transfers are excluded.</p>
-            <div class="mrf-row"><span>Inflow <b>$250.00</b></span><span>Spent <b>$63.06</b></span><span>Net <b>$186.94</b></span></div>
-            <div class="mrf-sep"><div class="mrf-row">Uncategorized <b>$45.23 spent</b></div>
-                <span class="mrf-strip"><i style="width:71.73%"></i></span></div>
-            <div class="mrf-sep"><div class="mrf-row">Services <b>$14.83 spent</b></div>
-                <span class="mrf-strip"><i style="width:23.52%"></i></span></div>
-            <div class="mrf-sep"><div class="mrf-row">Food <b>$3.00 spent</b></div>
-                <span class="mrf-strip"><i style="width:4.76%"></i></span></div>
-            <button @click="csv('demo-cash-flow-2026-Q4',['Group','Inflow','Spending'],[['Uncategorized',250,45.23],['Services',0,14.83],['Food',0,3]])">Download sample CSV</button>
-        </details>
-    </section>
+    <button v-if="menu" class="mrf-scrim" aria-label="Close menu" @click="menu=false"></button>
+    <main>
+    <div class="mrf-status" v-if="r">
+        <span>{{demo?'Sample data · No bank connected':organization+' · Development'}}</span>
+        <button v-if="demo" @click="go('Banking')">Set up accounts ›</button>
+        <span v-else>USD</span>
+    </div>
+    <p v-if="error" role="alert">{{error}} <button @click="load(month)">Retry</button></p>
     <q-linear-progress v-if="busy" indeterminate></q-linear-progress>
     <p v-if="notice" role="status">{{notice}}</p>
     <template v-if="r">
@@ -69,8 +59,14 @@
                     </div>
                 </div>
             </div>
+            <div v-if="demo">
+                <h2>Set up accounts</h2>
+                <p>These examples are read-only. Choose an organization in Banking. If none appear, your account needs an organization assignment.</p>
+                <a class="mrf-action" href="/qapps/Accounting/Banking">Open Banking</a>
+                <button @click="load('')">Check again</button>
+            </div>
             <h2>Statement center</h2>
-            <p>Use a synthetic Mercury, Mountain America or Bluevine export. Check the destination before importing. CSV files cannot verify the account.</p>
+            <p>Use sample statements only. Live Plaid access is unavailable here.</p>
             <div v-if="r.editable" class="mrf-controls">
                 <select v-model="destination" aria-label="Destination account" @change="review=null">
                     <option value="">Choose destination</option>
@@ -110,7 +106,7 @@
             <p v-if="currentWorth.missing" class="mrf-notice">{{currentWorth.missing}} bank accounts lack a dated balance. The total is incomplete.</p>
             <small>Latest known value through each month. Manual values carry forward until replaced.</small>
             <div class="mrf-bars">
-                <button v-for="point in r.worth" :title="point.month+' · '+(point.net==null?'Unknown':money(point.net))" @click="load(point.month)">
+                <button v-for="point in r.worth" :title="point.month+' · '+(point.net==null?'Unknown':money(point.net))" :disabled="demo" @click="load(point.month)">
                     <i :class="{loss:Number(point.net)<0}" :style="{height:point.net==null?'0':Math.max(2,100*Math.abs(point.net)/peakWorth)+'px'}"></i>
                     {{point.month.slice(5)}}
                 </button>
@@ -165,29 +161,59 @@
             <button :disabled="!report.rows.length" @click="downloadReport">Download report CSV</button>
         </section>
 
-        <div v-if="tab==='Overview'" class="mrf-grid">
-            <section class="mrf-main">
-                <small>NET CASH FLOW</small>
-                <div class="mrf-big">{{money(r.net)}}</div>
-                <div v-for="key in ['income','spending']" :key="key">
-                    <div class="mrf-row">{{key==='income'?'Inflow':'Spending'}} <b>{{money(r[key])}}</b></div>
-                    <progress :class="{gold:key==='spending'}" :value="Math.max(0,Number(r[key]))" :max="Math.max(1,r.income,r.spending)"></progress>
+        <div v-if="tab==='Overview'||tab==='Accounts'" class="mrf-dash" :class="{single:tab==='Accounts'}">
+            <section class="mrf-wealth">
+                <div class="mrf-row">
+                    <h2>{{currentWorth.net==null?'Net worth':money(currentWorth.net)+' net worth'}}</h2>
+                    <button aria-label="Open net worth" @click="go('Net worth')"><q-icon name="sym_o_more_horiz" size="21px"/></button>
                 </div>
-                <small>Net of categorized refunds. Transfers and excluded lines omitted.</small>
+                <div v-if="change!=null"><b :class="change>=0?'positive':'loss'">{{change>=0?'↑':'↓'}} {{money(Math.abs(change))}}</b> <span class="mrf-muted">{{period}} months</span></div>
+                <small v-else>More dated balances are needed to show a change.</small>
+                <svg v-if="curve" viewBox="0 0 320 128" role="img" aria-label="Net worth by month" preserveAspectRatio="none">
+                    <defs><linearGradient id="financeFill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#00a2bb" stop-opacity=".24"/><stop offset="100%" stop-color="#00a2bb" stop-opacity=".01"/></linearGradient></defs>
+                    <path d="M0 120H320" stroke="#aaa" stroke-dasharray="3 4"/>
+                    <path :d="curve+' L320 128 H0 Z'" fill="url(#financeFill)"/>
+                    <path :d="curve" stroke="#009ab4" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>
+                </svg>
+                <div class="mrf-range"><button v-for="n in [1,3,6,11]" :aria-pressed="period===n" @click="period=n">{{n===11?'All':n+'M'}}</button></div>
             </section>
-            <section>
-                <h2>Spending by category</h2>
-                <p v-if="!expenses.length">No spending this month.</p>
-                <button class="mrf-line" v-for="b in expenses" :key="b.label" @click="showLines(b.label,'')">
-                    <span class="mrf-row">{{b.label}} <b>{{money(b.spent)}}</b></span>
+            <section v-if="tab==='Overview'" class="mrf-spend">
+                <div class="mrf-row"><h2>Spending</h2><button @click="go('Cash Flow')">{{money(r.spending)}} ›</button></div>
+                <div v-for="b in expenses.slice(0,4)" :key="b.label">
+                    <button class="mrf-line mrf-row" @click="showLines(b.label,'')">{{b.label}}<b>{{money(b.spent)}}</b></button>
                     <progress :value="Number(b.spent)" :max="Math.max(Number(r.spending),Number(b.spent))"></progress>
+                </div>
+                <small v-if="!expenses.length">No spending this month.</small>
+            </section>
+            <section v-if="tab==='Overview'" class="mrf-plan">
+                <div class="mrf-row"><h2>Budget <span class="mrf-muted">{{monthLabel}}</span></h2><button @click="go('Budget')">Details ›</button></div>
+                <div v-for="b in r.buckets" class="mrf-sep">
+                    <div class="mrf-row">{{b.bucket}}<small>{{money(b.limit)}} budget</small></div>
+                    <progress :value="Math.max(0,b.spent)" :max="Math.max(1,b.limit,b.spent)"></progress>
+                    <div class="mrf-row"><small>{{money(b.spent)}} spent</small><small :class="b.left<0?'loss':'positive'">{{money(b.left)}} left</small></div>
+                </div>
+            </section>
+            <section v-if="tab==='Overview'" class="mrf-recent">
+                <div class="mrf-row"><h2>Transactions</h2><button @click="showLines('','')">View all ›</button></div>
+                <button class="mrf-entry" v-for="line in r.transactions.slice(0,5)" @click="showLines('',line.paymentMethodId);search=line.name">
+                    <span>{{line.name.slice(0,1)}}</span><div>{{line.name}}<small>{{line.category}}</small></div>
+                    <b :class="{positive:line.amount>0}">{{money(line.amount)}}</b>
                 </button>
+                <small v-if="!r.transactions.length">No transactions this month.</small>
             </section>
         </div>
-        <section v-if="tab==='Overview'">
+        <section v-if="tab==='Cash Flow'">
+            <h2>{{monthLabel}}</h2><small>Net cash flow</small><div class="mrf-big">{{money(r.net)}}</div>
+            <div v-for="key in ['income','spending']">
+                <div class="mrf-row">{{key==='income'?'Income':'Expenses'}} <b>{{money(r[key])}}</b></div>
+                <progress :class="{gold:key==='spending'}" :value="Math.max(0,Number(r[key]))" :max="Math.max(1,r.income,r.spending)"></progress>
+            </div>
+            <button @click="go('Reports')">View category report ›</button>
+        </section>
+        <section v-if="tab==='Cash Flow'">
             <div class="mrf-row"><h2>Cash flow · 3 months</h2><a :href="banking+'BankRules'">Matching rules ↗</a></div>
             <div class="mrf-trend"><span>Month</span><span>Inflow</span><span>Spent</span><span>Net</span></div>
-            <button v-for="period in r.trend" :key="period.month" class="mrf-trend" @click="load(period.month)">
+            <button v-for="period in r.trend" :key="period.month" class="mrf-trend" :disabled="demo" @click="load(period.month)">
                 <span>{{period.month}}</span><span>{{money(period.income)}}</span><span>{{money(period.spending)}}</span>
                 <b>{{money(period.net)}}</b>
             </button>
@@ -200,13 +226,13 @@
                 <div class="mrf-number">{{a.balance==null?'Balance unavailable':money(a.balance,a.currency)}}<small>{{a.date}}</small></div>
             </div>
             <div v-if="tab==='Accounts'">
-                <p>Mercury, Mountain America Credit Union and Bluevine · Review a mapped CSV or a compatible OFX bank statement before importing.</p>
+                <p>Review CSV or OFX statements before importing.</p>
                 <a :href="banking+'Reconciliations'">Reconcile balances ↗</a>
             </div>
         </section>
-        <section v-if="tab==='Transactions'||tab==='Overview'">
+        <section v-if="tab==='Transactions'">
             <div class="mrf-row"><h2>{{tab==='Overview'?'Recent transactions':'Transactions'}}</h2>
-                <button v-if="tab==='Overview'" @click="showLines('','')">View all →</button>
+
             </div>
             <div v-if="tab==='Transactions'" class="mrf-controls">
                 <button :disabled="!visible.length" @click="downloadLines">Export {{visible.length}} rows</button>
@@ -337,6 +363,7 @@
         </q-dialog>
 
     </template>
+    </main>
 </div>
 </template>
 <script>
@@ -346,9 +373,20 @@ module.exports = {
         notice:'',position:{name:'',type:'Asset',value:''},split:false,splitCategory:'',splitAmount:'',details:{},newCategory:'',
         autoImport:false,pending:null,review:null,destination:'',format:'SifCsv',statement:'',calendarMonth:'',reportBank:'',reportStart:'',reportEnd:'',drill:'',group:'Category',
         ledger:null,secondAccount:null,offset:null,glSearch:'',choices:[],preview:null,
-        tabs:['Overview','Accounts','Transactions','Budget','Reports','Banking','Net worth','Rules','Recurring','Goals'],account:'',category:'',search:'',status:'',count:50,
+        demo:false,menu:false,period:6,
+        tabs:['Overview','Accounts','Transactions','Cash Flow','Budget','Reports','Recurring','Goals','Net worth','Rules','Banking'],
+        icons:['home','layers','credit_card','bar_chart','map','pie_chart','event_repeat','target','monitoring','rule','account_balance'],account:'',category:'',search:'',status:'',count:50,
         selected:null,remember:false,choice:'',dialog:false}},
     computed:{
+        monthLabel(){return this.month?new Date(this.month+'-01T12:00:00').toLocaleDateString('en-US',{month:'short',year:'numeric'}):''},
+        series(){return this.r.worth.slice(-this.period-1).map(p=>p.net==null?null:Number(p.net))},
+        change(){const a=this.series;return a.length<2||a[0]==null||a[a.length-1]==null?null:a[a.length-1]-a[0]},
+        curve(){
+            const a=this.series
+            if(a.length<2||a.some(x=>x==null||!Number.isFinite(x)))return ''
+            const min=Math.min(...a), range=Math.max(...a)-min
+            return a.map((v,i)=>(i?'L':'M')+(320*i/(a.length-1))+' '+(range?120-110*(v-min)/range:64)).join(' ')
+        },
         expenseOptions(){return this.r.categories.filter(c=>!['Income','Transfer'].includes(c))},
         destinationName(){return this.r.accounts.find(a=>a.id===this.destination)?.label},
         reference(){return {paymentMethodId:this.selected.paymentMethodId,fitId:this.selected.fitId}},
@@ -392,16 +430,40 @@ module.exports = {
             && [l.name,l.details.note,l.details.tags,l.merchant].join(' ').toLowerCase().includes(this.search.toLowerCase())))}
     },
     mounted(){
+        this.shellStyle=document.createElement('style')
+        this.shellStyle.textContent='body:has(.mrf) #top.q-header,body:has(.mrf) #footer.q-footer{display:none!important}body:has(.mrf){overflow:hidden}'
+        document.head.appendChild(this.shellStyle)
         this.favicon=document.createElement('link')
         this.favicon.rel='icon'
         this.favicon.href=this.icon
         document.head.appendChild(this.favicon)
         this.load('').then(()=>this.refreshInbox())
     },
-    beforeUnmount(){this.favicon.remove()},
+    beforeUnmount(){this.favicon.remove();this.shellStyle.remove()},
     methods:{
+        title(item){return item==='Overview'?'Dashboard':item},
+        go(item){this.tab=item;this.menu=false;this.$refs.viewport.scrollTop=0},
+        sample(){
+            const month='2026-12'
+            const transactions=[
+                ['12','Market',-18.23,'Uncategorized'],['10','Consulting',250,'Income'],
+                ['08','Hosting',-14.83,'Services'],['05','Bookshop',-15,'Uncategorized'],['02','Cafe',-3,'Food']
+            ].map(([d,name,amount,category])=>({day:month+'-'+d,fitId:d,name,amount,category,details:{},bank:'Sample checking',paymentMethodId:'checking',state:'open'}))
+            const activity=[...transactions,{...transactions[0],day:'2026-11-12',amount:-12}]
+            const worth=[780,905,1080,975,1250,1274,1450,1605,1580,1812,1800,1998.94].map((net,i)=>{
+                const date='2026-'+String(i+1).padStart(2,'0')
+                return {month:date,assets:net,debt:0,net,items:[{name:'Sample checking',type:'Bank',amount:net,month:date}]}
+            })
+            const budget=[['Uncategorized',33.23,100],['Services',14.83,50],['Food',3,75]].map(([label,spent,limit])=>({label,spent,limit,left:limit-spent}))
+            return {month,transactions,activity,worth,budget,editable:false,otherCurrencies:[],rules:[],recurring:[],
+                income:250,spending:51.06,net:198.94,categories:['Income','Transfer',...budget.map(b=>b.label)],
+                buckets:budget.map((b,i)=>({...b,bucket:['Flexible','Fixed','Non-monthly'][i]})),
+                accounts:[{id:'checking',label:'Sample checking',currency:'USD',balance:1998.94,date:'2026-12-12',open:5,goal:'Reserve',target:3000,targetMonth:'2027-06'}],
+                trend:[{month:'2026-10',income:0,spending:0,net:0},{month:'2026-11',income:0,spending:12,net:-12},{month,income:250,spending:51.06,net:198.94}]}
+        },
+
         money(amount,currency){return new Intl.NumberFormat('en-US',{style:'currency',currency:currency||'USD'}).format(amount)},
-        showLines(category,account){Object.assign(this,{category,account,tab:'Transactions',search:'',status:'',count:50})},
+        showLines(category,account){this.go('Transactions');Object.assign(this,{category,account,tab:'Transactions',search:'',status:'',count:50})},
         edit(line){
             Object.assign(this,{selected:line,choice:line.category,remember:false,dialog:true,ledger:null,preview:null,
                 details:{reviewed:false,dismiss:false,...line.details},split:!!line.details.split,splitCategory:line.details.split?.category||'',
@@ -515,7 +577,7 @@ module.exports = {
             const quote=v=>typeof v==='number'?v.toFixed(2):'"'+String(v).replace(/^([\s]*[=@+\-])/,"'$1").replace(/"/g,'""')+'"'
             const rows=data.map(row=>row.map(quote).join(','))
             const a=document.createElement('a')
-            a.download=name+'-'+this.month+'.csv'
+            a.download=(this.demo?'sample-':'')+name+'-'+this.month+'.csv'
             a.href=URL.createObjectURL(new Blob([[headers.join(','),...rows].join('\r\n')],{type:'text/csv'}))
             a.click()
             URL.revokeObjectURL(a.href)
@@ -531,8 +593,19 @@ module.exports = {
             this.busy=true
             this.error=''
             this.r=null
+            this.account=this.reportBank=this.category=this.search=this.status=this.drill=""
             try{
-                const data=await this.request('summary',{month})
+                const url=this.$root.basePath+'/Finance/Overview/summary?'+new URLSearchParams({month:month||''})
+                const response=await fetch(url,{headers:{Accept:'application/json'},cache:'no-store'})
+                const data=await response.json()
+                // Older servers report missing organization selection as a validation error.
+                if(response.status===400 && data.errors==='Choose an active organization first')data.needsOrganization=true
+                else if(!response.ok)throw Error('Report unavailable')
+                this.demo=data.needsOrganization===true
+                if(this.demo){
+                    data.report=this.sample()
+                    data.organization='Sample data'
+                }
                 if(!data.report)throw Error('No report')
                 this.r=data.report
                 this.month=data.report.month
@@ -563,38 +636,61 @@ module.exports = {
 }
 </script>
 <style>
-.mrf{max-width:1060px;margin:auto;background:#f4f6f3;color:#173630;padding:clamp(12px,3vw,34px);font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.mrf header,.mrf nav,.mrf-row,.mrf-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.mrf header img{border-radius:15px}
-.mrf strong,.mrf-big{font: bold 26px Georgia,serif;letter-spacing:-.04em}
-.mrf header input{margin-left:auto}
-.mrf small{display:block;font-size:13px;opacity:.78}
-.mrf nav{margin:22px 0 12px;gap:4px}
-.mrf button,.mrf a{color:#096e5b;background:none;font-weight:600;cursor:pointer;border:none;min-height:40px;padding:5px;text-align:left}
-.mrf nav button{padding:8px 12px;border-radius:24px}
-.mrf nav button[aria-pressed=true]{background:#073d37;color:white}
-.mrf input,.mrf select{border:1px solid #c6d5cf;border-radius:10px;background:white;color:#173630;padding:10px;max-width:100%;min-width:0}
+.mrf{position:fixed;inset:0;z-index:1950;overflow:auto;overscroll-behavior:contain;background:#f6f5f3;color:#242321;padding:0 22px 50px 238px;font:14px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color-scheme:light}
+.mrf *{box-sizing:border-box}
+.mrf main,.mrf header{max-width:1380px;margin:auto}
+.mrf header,.mrf-row,.mrf-controls,.mrf-status,.mrf-brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mrf header{min-height:64px;justify-content:space-between}
+.mrf header strong,.mrf .mrf-brand{font-size:18px;font-weight:650;letter-spacing:-.45px}
+.mrf header img,.mrf button.mrf-toggle,.mrf button.mrf-scrim{display:none}
+.mrf img{border-radius:9px}
+.mrf .mrf-month{position:relative;display:flex;align-items:center;gap:7px;cursor:pointer;margin:0}
+.mrf .mrf-month input{position:absolute;inset:0;opacity:0!important;width:100%;height:100%;padding:0;cursor:pointer}
+.mrf .mrf-month input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.mrf .mrf-month:focus-within{outline:2px solid #078296}
+.mrf small,.mrf-muted{display:block;font-size:13px;color:#706f6d;font-weight:400}
+.mrf-muted{display:inline}
+.mrf button,.mrf a{cursor:pointer;text-align:left;min-height:38px;padding:5px 0;border:0;background:none;color:#086e7c;font-weight:550;text-decoration:none}
+.mrf button:hover,.mrf a:hover{color:#202020}
+.mrf nav{display:flex;position:fixed;inset:0 auto 0 0;width:220px;flex-direction:column;padding:0 12px 18px;gap:3px;background:#f6f5f3;overflow:auto;z-index:3}
+.mrf-brand{min-height:64px;padding-left:11px}
+.mrf nav button,.mrf nav a{padding:10px 12px;display:flex;align-items:center;gap:12px;font-weight:450;border-radius:7px;color:#373634}
+.mrf nav button[aria-pressed=true],.mrf nav button:hover{background:#e9e8e5;color:#171717}
+.mrf nav a{margin-top:auto}
+.mrf-status{background:#edece9;justify-content:space-between;border-radius:9px;padding:6px 13px;margin-bottom:13px;color:#63605d;font-size:13px}
+.mrf-status button{min-height:28px;padding:0}
+.mrf input,.mrf select,.mrf textarea{border:1px solid #dad9d7;border-radius:7px;background:#fff;color:#242321;padding:9px;max-width:100%;min-width:0}
 .mrf input[type=number]{width:120px}
-.mrf section{background:white;border-radius:20px;padding:clamp(14px,3vw,26px);margin-bottom:16px;min-width:0}
-.mrf h2{font:600 19px/1.5 sans-serif;margin:0 0 12px}
+.mrf section{background:white;border-radius:10px;padding:16px 18px;margin-bottom:14px;min-width:0;box-shadow:0 2px 6px #2723220d,0 1px 2px #2723220a}
+.mrf h2{font:600 16px/1.45 system-ui;letter-spacing:-.3px;margin:0 0 12px}
+.mrf .mrf-row h2{margin:0}
 .mrf-row{justify-content:space-between}
-.mrf-sep{border-top:1px solid #e5ece7;padding:14px 0}
+.mrf-sep{border-top:1px solid #efeeed;padding:13px 0}
 .mrf-number{text-align:right}
-.mrf .mrf-trend{display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));text-align:right;padding:8px 0;gap:4px;font-size:clamp(12px,2vw,15px)}
-.mrf-trend span:first-child{text-align:left}
-.mrf-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.mrf .mrf-main{background:#063d39;color:#fff}
-.mrf-big{font-size:clamp(32px,5vw,54px);margin:10px 0 24px}
-.mrf progress{appearance:none;width:100%;height:8px;border:0;margin:6px 0 16px;border-radius:10px;overflow:hidden}
-.mrf progress::-webkit-progress-bar{background:#97b8aa45}
-.mrf progress::-webkit-progress-value{background:#40ba98}
-.mrf progress.gold::-webkit-progress-value{background:#ffca56}
+.mrf-big{font-size:32px;font-weight:600;letter-spacing:-1px;margin:4px 0 15px}
+.mrf-dash{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"plan spend" "wealth recent";gap:14px;margin-bottom:14px}
+.mrf-dash.single{display:block}
+.mrf-dash section{margin:0}
+.mrf-plan{grid-area:plan}.mrf-spend{grid-area:spend}.mrf-recent{grid-area:recent}.mrf-wealth{grid-area:wealth}
+.mrf-wealth svg{display:block;width:100%;height:160px;margin:14px 0}
+.mrf-range{display:flex;justify-content:center;gap:6px}
+.mrf-range button{font-size:12px;border-radius:20px;padding:4px 15px;color:#706f6d;min-height:31px}
+.mrf-range button[aria-pressed=true]{background:#efeeec;color:#222}
+.mrf button.mrf-entry{display:grid;align-items:center;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;width:100%;padding:10px 0;border-top:1px solid #efeeed;color:inherit;font-weight:450}
+.mrf-entry>span{display:grid;place-items:center;background:#eaedf9;color:#485780;border-radius:50%;width:30px;height:30px}
+.mrf-entry:nth-child(odd)>span{background:#fff1de;color:#8c5420}
+.mrf-entry b{font-weight:500}
+.mrf progress{appearance:none;display:block;width:100%;height:7px;border:0;margin:9px 0;border-radius:8px;overflow:hidden}
+.mrf progress::-webkit-progress-bar{background:#e7e6e3}
+.mrf progress::-webkit-progress-value{background:#099bb3}
+.mrf .mrf-spend progress::-webkit-progress-value,.mrf progress.gold::-webkit-progress-value{background:#fa7139}
 .mrf .mrf-line{width:100%;padding:0;color:inherit}
-.mrf .positive{color:#077a58}
+.mrf .positive{color:#157956}.mrf .loss{color:#bb4038}
 .mrf-notice{font-size:13px;color:#745219}
-@media(max-width:700px){.mrf-grid{display:block}.mrf nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.mrf nav button{padding:5px 1px;text-align:center;font-size:13px}.mrf header input{margin:0;flex:auto}.mrf-controls>*{width:100%}}
-.mrf textarea{width:100%;border:1px solid #c6d5cf;border-radius:10px;margin:16px 0;padding:12px;min-height:120px;color:inherit;background:white}
-.mrf button.mrf-action{background:#075447;color:white;border-radius:10px;padding:8px 14px}
+.mrf .mrf-trend{display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));text-align:right;padding:8px 0;gap:4px;font-size:clamp(11px,2.8vw,15px)}
+.mrf-trend span:first-child{text-align:left}
+.mrf textarea{width:100%;margin:16px 0;min-height:120px}
+.mrf .mrf-action{display:inline-block;background:#ed5925;color:white;border-radius:9px;padding:10px 16px;margin-right:12px}
 .mrf button:disabled{opacity:.55;cursor:default}
 .mrf-bars{display:flex;gap:4px;align-items:end;margin:18px 0}
 .mrf-bars button{flex:1;min-width:0;padding:0;text-align:center;font-size:12px}
@@ -603,11 +699,33 @@ module.exports = {
 .mrf-strip{display:flex;height:9px;gap:2px;margin:8px 0}
 .mrf form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:100%}
 .mrf .mrf-controls input[type=file]{width:100%}
-@media(max-width:700px){.mrf nav{grid-template-columns:repeat(2,minmax(0,1fr))}.mrf nav button{min-height:44px}.mrf form{width:100%}.mrf section{overflow-wrap:anywhere}}
 .mrf-buckets{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .mrf-buckets>div{flex:1 1 145px;background:#eff6f3;border-radius:14px;padding:16px}
 .mrf-buckets strong{font-size:20px}
 .mrf-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:16px 0;text-align:center}
 .mrf-calendar>div{padding:5px 0;min-height:56px;background:#f0f4f1;border-radius:6px}
 .mrf-calendar small{font-size:12px}
+@media(max-width:920px){
+    .mrf{padding:0 12px calc(92px + env(safe-area-inset-bottom))}
+    .mrf header{display:grid;grid-template-columns:28px 32px 1fr 70px;gap:5px;min-height:58px}
+    .mrf header strong{text-align:center;font-size:17px}
+    .mrf header img,.mrf button.mrf-toggle{display:block;color:inherit}
+    .mrf .mrf-month{font-size:12px;justify-content:flex-end}
+    .mrf .mrf-month .q-icon{display:none}
+    .mrf nav:not(.expanded){inset:auto 0 0;width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:white;gap:0;padding:5px 0 calc(7px + env(safe-area-inset-bottom));border-top:1px solid #e5e4e1}
+    .mrf nav:not(.expanded)>:not(.primaryTab){display:none}
+    .mrf nav:not(.expanded) button{display:flex;flex-direction:column;gap:4px;color:#747371;padding:5px 0;white-space:nowrap;font-size:clamp(9px,2.65vw,12px);font-weight:550;min-width:0;background:none}
+    .mrf nav:not(.expanded) button[aria-pressed=true]{color:#171717}
+    .mrf nav button[aria-pressed=true] .q-icon{font-variation-settings:'FILL' 1}
+    .mrf button.mrf-scrim{display:block;position:fixed;inset:0;z-index:2;background:#211f1b66;width:100%}
+    .mrf nav.expanded{width:min(290px,85vw);background:white}
+    .mrf .mrf-dash{display:flex;flex-direction:column;gap:12px}
+    .mrf-wealth{order:-2}.mrf-recent{order:-1}
+    .mrf section{padding:13px 15px;margin-bottom:12px;border-radius:12px}
+    .mrf-dash section{margin:0}
+    .mrf-status{font-size:12px;gap:3px;padding:6px 10px}
+    .mrf .mrf-controls>*{max-width:100%}
+    .mrf form{width:100%}
+    .mrf-wealth svg{height:135px}
+}
 </style>

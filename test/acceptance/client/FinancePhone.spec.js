@@ -10,7 +10,8 @@ feature("a phone shows cash flow and account actions without sideways scrolling"
         page.getByRole("button", {name: /Operating account/}).click()
         page.getByLabel("Search merchants").isVisible()
         page.evaluate(() => document.querySelector(".mrf").scrollWidth <= 390 && document.documentElement.scrollWidth <= 390)
-        for (const title of ["Budget", "Reports", "Banking", "Net worth", "Rules", "Goals", "Recurring"]) {
+        for (const title of ["Cash Flow", "Budget", "Reports", "Banking", "Net worth", "Rules", "Goals", "Recurring"]) {
+            if (!["Budget", "Cash Flow"].includes(title)) page.getByRole("button", {name: "Navigation", exact: true}).click()
             page.getByRole("button", {name: title, exact: true}).click()
             assert(
                 page.evaluate(
@@ -19,5 +20,23 @@ feature("a phone shows cash flow and account actions without sideways scrolling"
                 title + " must fit the phone"
             )
         }
+        // A user without an active organization can still explore the read-only screens.
+        page.evaluate(() => {
+            const original = window.fetch
+            window.fetch = (url, options) => {
+                if (!String(url).includes("/Finance/Overview/summary")) return original(url, options)
+                window.fetch = original
+                return Promise.resolve(new Response(JSON.stringify({needsOrganization:true}), {status:200}))
+            }
+            const month = document.querySelector(".mrf input[type=month]")
+            month.value = "2026-12"
+            return month.dispatchEvent(new Event("change", {bubbles:true}))
+        })
+        page.waitFor(() => document.querySelector(".mrf")?.innerText.includes("Sample data"))
+        page.getByRole("button", {name:"Dashboard", exact:true}).click()
+        page.waitFor(() => document.querySelector(".mrf")?.innerText.includes("$1,998.94 net worth"))
+        page.getByRole("button", {name:"View all ›", exact:true}).click()
+        page.getByLabel("Search merchants").fill("Consulting")
+        page.waitFor(() => document.querySelector(".mrf")?.innerText.includes("$250.00"))
     }
 })

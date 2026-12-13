@@ -15,7 +15,7 @@ import java.util.Locale;
 
 /** Use the browser's own authentication, file picker and download handling. */
 public final class FinanceActivity extends Activity {
-    private static final int INK = 0xff103732;
+    private static final int INK = 0xff252422;
     private SharedPreferences preferences;
     private EditText address;
 
@@ -38,7 +38,7 @@ public final class FinanceActivity extends Activity {
         preferences = getSharedPreferences("finance", MODE_PRIVATE);
         ScrollView page = new ScrollView(this);
         page.setFillViewport(true);
-        page.setBackgroundColor(0xfff8f7f0);
+        page.setBackgroundColor(0xfff6f5f3);
         LinearLayout panel = new LinearLayout(this);
         panel.setGravity(Gravity.CENTER);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -51,7 +51,7 @@ public final class FinanceActivity extends Activity {
         title.setText("Mr. Finance");
         title.setTextSize(34);
         title.setTextColor(INK);
-        title.setTypeface(Typeface.SERIF);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setGravity(Gravity.CENTER);
         panel.addView(title);
         TextView hint = new TextView(this);
@@ -68,10 +68,10 @@ public final class FinanceActivity extends Activity {
         address.setOnEditorActionListener((v, id, event) -> { openFinance(); return true; });
         panel.addView(address);
         Button open = new Button(this);
-        open.setText("Open Mr. Finance");
+        open.setText("Open dashboard");
         open.setAllCaps(false);
         open.setTextColor(0xffffffff);
-        open.setBackgroundTintList(android.content.res.ColorStateList.valueOf(INK));
+        open.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffc44516));
         open.setOnClickListener(v -> openFinance());
         panel.addView(open, -1, dp(60));
         setContentView(page);
@@ -85,7 +85,7 @@ public final class FinanceActivity extends Activity {
             Intent launch = new Intent(Intent.ACTION_VIEW, Uri.parse(server + "/qapps/Finance/Overview"));
             Bundle options = new Bundle();
             options.putBinder("android.support.customtabs.extra.SESSION", null);
-            options.putInt("android.support.customtabs.extra.TOOLBAR_COLOR", INK);
+            options.putInt("android.support.customtabs.extra.TOOLBAR_COLOR", 0xfff6f5f3);
             launch.putExtras(options);
             startActivity(launch);
             preferences.edit().putString("origin", server).apply();
