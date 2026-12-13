@@ -2,6 +2,7 @@
 
 Review transactions, track spending, plan budgets and reconcile bank statements on MR Moqui.
 The [workflow guide](plan/workflows.md) covers reports, goals, rules and posting.
+See the [private hardware preview](private/README.md) for separate local books and an offline Android reader.
 
 ## Android
 
