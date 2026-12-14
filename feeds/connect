@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Start the single-owner connector in the foreground on a dedicated tailnet port.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")"
+for cmd in python3 systemd-creds tailscale; do
+    command -v "$cmd" >/dev/null || { echo "Install $cmd first." >&2; exit 1; }
+done
+python3 -c 'import cryptography' || { echo 'Install the Python cryptography package.' >&2; exit 1; }
+printf 'test' | systemd-creds encrypt --user --name=finance-check - - | \
+    systemd-creds decrypt --user --name=finance-check - - | grep -qx test || {
+    echo 'This Linux user session must support systemd-creds --user.' >&2; exit 1; }
+state="$HOME/.local/share/mr-finance/mobile/production.cred"
+case "${1:-start}" in
+    configure|unpair|disconnect) exec python3 -B mobile.py "$@" ;;
+    start|pair) ;;
+    *) echo "Usage: ./feeds/connect [start|pair|configure|unpair|disconnect --book personal|company]" >&2; exit 1 ;;
+esac
+tailscale status --json | python3 -c 'import json,sys
+if json.load(sys.stdin).get("BackendState") != "Running": sys.exit("Sign in to Tailscale first.")'
+tailscale serve status --json | python3 -c 'import json,sys
+if "9443" in (json.load(sys.stdin).get("TCP") or {}): sys.exit("Port 9443 already has a Tailscale service. Leave it intact and stop the old connector before restarting.")'
+if [[ ! -e "$state" ]]; then
+    python3 -B mobile.py configure
+    set -- pair
+fi
+if [[ "${1:-start}" == pair ]]; then python3 -B mobile.py invite; fi
+python3 -B mobile.py serve &
+pid=$!
+cleanup() {
+    kill "$pid" 2>/dev/null || true
+    if [[ -n "${proxy:-}" ]]; then kill "$proxy" 2>/dev/null || true; fi
+}
+trap cleanup EXIT
+# Serve stops with this process. Never publish a Funnel or reset unrelated routes.
+tailscale serve --https=9443 http://127.0.0.1:19443 &
+proxy=$!
+wait -n "$pid" "$proxy"

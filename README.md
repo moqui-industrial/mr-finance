@@ -1,31 +1,110 @@
 # Mr. Finance
 
-Review transactions, track spending, plan budgets and reconcile bank statements on MR Moqui.
-The [workflow guide](plan/workflows.md) covers reports, goals, rules and posting.
-See the [private hardware preview](private/README.md) for separate local books and an offline Android reader.
+Connect your own Mercury accounts through Plaid. Review balances and transactions on Android.
+Use your own [Plaid Trial](https://dashboard.plaid.com/trial-plan) and a trusted Linux computer.
+Each installation belongs to one owner. You do not need an MR Moqui login to use Plaid.
 
-## Android
+This release is a preview. We tested the connection logic with simulated Plaid responses.
+Live Mercury authorization and account coverage still need verification. Never share your developer keys or an invitation.
+
+## Install on Android
+
+Use an ARM64 phone with Android 8 or later and a screen lock.
+Install [Mr. Finance](https://github.com/moqui/mr-finance/releases/latest) directly or follow these steps for automatic updates.
 
 1. Download [Obtainium for Android](https://github.com/ImranR98/Obtainium/releases/latest/download/app-release.apk) from its [official releases](https://github.com/ImranR98/Obtainium/releases/latest).
 2. Open the APK. If Android asks, tap **Settings** and enable **Allow from this source** for your browser.
 3. Return to the installer. Tap **Install**, then **Open**. You can turn off the browser permission now.
 4. In Obtainium, tap **Add App**. Paste `https://github.com/moqui/mr-finance` into **App source URL**.
 5. Tap **Add**, then **Install**. If prompted, allow installs from Obtainium and return to confirm.
-6. Open **Mr. Finance**. Enter your server address or paste your Finance overview link.
-7. Verify the server. Enter your MR Moqui username and password. Tap **Sign in**. Enter a verification code if requested.
-8. Select an organization in Banking if prompted. Return to Finance and tap **Check again**.
+6. Open **Mr. Finance → Set up my Plaid Trial**. Use version 0.1.9 or later.
+7. If prompted, tap **Open app settings → Permissions → Network → Allow**. Return to Mr. Finance.
 
-The Android app signs in directly with the MR Moqui mobile client. No browser or separate connection check is required.
-**Remember server address** stores the address locally. Clear it to forget the saved address.
-**Test connection** checks the server without sending your username or password. It cannot block sign-in.
-If Android blocks network access, tap **Open app settings → Permissions → Network → Allow**. Return to Finance and tap **Test connection**.
-If your server requires a VPN, make sure this app can use it. Check [Tailscale’s Android app exclusions](https://tailscale.com/docs/features/client/android-app-split-tunneling).
-New accounts default to shared-device storage. Existing personal accounts retain their storage policy until removed.
+## Connect Mercury
 
-The ARM64 Android build uses MR Moqui's mobile client with a Finance sign-in screen.
-Finance skips the shared client’s call setup. Banking does not require access to contacts, microphone or location.
-Finance needs a network connection. Without an active organization, it shows setup instructions.
-The [Mercury setup guide](feeds/README.md) explains the separate read-only Plaid connection.
+### 1. Create your Plaid project
+
+1. [Sign up for Plaid](https://dashboard.plaid.com/signup) and verify your email. Use your actual individual or business details.
+2. [Apply for Trial](https://dashboard.plaid.com/trial-plan). Complete identity verification and review the agreement before accepting.
+3. Select **Transactions**. Under **Customize → Link**, choose the use case that describes your financial management app.
+4. Under **Build → API → Allowed Android package names**, add `org.moqui.finance`. Save changes.
+5. Check **Account Select** in your default Link customization. Allow multiple accounts if you want to select several.
+6. Open [Build → Keys](https://dashboard.plaid.com/developers/keys). Keep the client ID and production secret there until the connector prompts you.
+
+The [Trial plan](https://support.plaid.com/hc/en-us/articles/39994173227159-What-is-the-Plaid-Trial-plan) offers eligible US and Canadian developers ten lifetime production connections at no cost.
+It does not require business registration. Eligibility depends on your Plaid team and prior access.
+If the Trial option is absent, check your eligibility before requesting paid access.
+[Paid plans](https://plaid.com/docs/account/billing/) can charge monthly per connected Item, even when you stop using the app.
+See [Android registration](https://plaid.com/docs/link/android/) and [account selection](https://plaid.com/docs/link/update-mode/).
+
+### 2. Start your connector
+
+Use your own trusted Linux computer, separate from any hosted MR Moqui instance.
+Keep it awake and online while using the bank view. The computer can read the accounts you authorize.
+Use a private Linux login and encrypted storage.
+
+1. Install [Tailscale](https://tailscale.com/download) on the phone and computer. Sign in to the same private network.
+2. Enable [HTTPS](https://tailscale.com/kb/1153/enabling-https). Allow only your devices to reach the computer on TCP 9443.
+3. Use a Linux user session with Bash 5, Git, Python 3.10+, Python cryptography, and systemd-creds with `--user` support.
+4. Open a private terminal as your normal user. On Fedora, install missing packages with `sudo dnf install git python3-cryptography systemd`.
+5. Download the matching release and run the connector.
+
+```sh
+git clone --branch v0.1.9 https://github.com/moqui/mr-finance.git
+cd mr-finance
+./feeds/connect
+```
+
+6. Enter your client ID and production secret at the hidden prompts. Never paste them into chat, the APK, or a shell command.
+7. The connector checks Mercury availability and prints a one-time invitation. Leave this terminal open.
+8. If Tailscale asks to enable Serve, follow its instructions. Use **Serve** on the private network. Never use Funnel.
+9. Transfer the invitation privately to your phone. It expires in ten minutes. Do not open it in a browser.
+
+### 3. Pair and sign in
+
+1. Tap **I have an invitation**. Paste the whole invitation, including the part after `#`.
+2. Check the computer address against your terminal. Tap **Pair with screen lock** and unlock your phone.
+3. Use **Personal accounts** for your own books. Tap **Switch to company** for business accounts you can access.
+4. Tap **Add account → Continue with Plaid**. Select Mercury. Authenticate only with Plaid or Mercury.
+5. Choose the accounts to share. Complete authorization and review the returned balances.
+6. Tap **Refresh** if transaction history is still loading. Pending activity can change.
+
+The two views share one owner and one phone. They separate records by connection.
+They do not provide separate permissions for employees. This version supports one Mercury login per view.
+For several accounts under one login, select them together. Use **Add or manage accounts** later to change the selection.
+Avoid linking the same login in both views. A duplicate connection can consume another Trial slot.
+
+### Return, disconnect, or recover
+
+- **Return:** Run `./feeds/connect` from the checkout if the connector stopped. Tap **Sign in to accounts** and unlock the phone.
+- **Sign out:** Tap **Sign out** to clear the native account view. This leaves the Plaid connection active.
+- **Stop:** Press Ctrl+C in the terminal before changing settings. The private Serve proxy stops with the process.
+- **Expired invitation or new phone:** Run `./feeds/connect pair`. Successful pairing replaces the old phone.
+- **Lost phone:** Stop the connector. Run `./feeds/connect unpair` to remove the phone and outstanding invitation.
+- **Disconnect Mercury:** Stop the connector. Run `./feeds/connect disconnect --book personal` or `./feeds/connect disconnect --book company`.
+  This revokes the selected connection. It does not restore a Trial slot.
+- **Rotated secret:** Run `./feeds/connect configure` with keys from the same project. Restart with `./feeds/connect`.
+- **Unable to connect:** Check Android Network permission, [Tailscale app exclusions](https://tailscale.com/docs/features/client/android-app-split-tunneling), and the running terminal.
+  Check that no other service uses TCP 9443 or local port 19443. Keep unrelated Serve routes intact.
+
+### What each system can see
+
+The connector stores the Plaid client ID, secret, Item tokens, invitation and paired public key in
+`~/.local/share/mr-finance/mobile/production.cred`, encrypted with `systemd-creds --user`.
+A process running as your Linux user or root can access this information.
+The phone signs requests with an Android Keystore key. Each request uses a fresh challenge.
+The phone receives a temporary Link token, account data and transaction history. The connector keeps the transaction cache in memory.
+No provider secret belongs in the repository, APK or hosted accounting system.
+If exposed, [rotate your secret](https://plaid.com/docs/account/security/), revoke affected connections and follow [Plaid’s incident policy](https://plaid.com/legal/).
+
+## Optional MR Moqui accounting
+
+Tap **Sign in to MR Moqui**. Enter your server, username and password. Complete verification if prompted.
+New users need an account with banking access and membership in an accounting organization.
+Select the organization in Banking if prompted. Return to Finance and tap **Check again**.
+The [accounting workspace](plan/workflows.md) has budgets, reports and reconciliation. It does not receive the private Plaid feed.
+The [standalone desktop viewer](feeds/README.md) and [hardware preview](private/README.md) are separate workflows.
+Do not create another Plaid connection there for the same login unless you intend to use another Trial slot.
 
 ## Server
 
@@ -60,7 +139,7 @@ keytool -genkeypair -alias finance -keystore "$FINANCE_KEYS/app.jks" \
 android/build.sh
 ```
 
-The build stages a separate Finance shell under the framework’s target directory. Use a dedicated checkout. The build temporarily adapts MainActivity and restores it when the build exits.
+The build stages a separate Finance shell under the framework’s target directory. Use a dedicated checkout. The build stages the launcher, manifest and Plaid SDK dependency. It restores the dedicated checkout on exit.
 Run `gjs -m android/check-signin.js "$MR_MOQUI/target/finance-shell"` to check the staged sign-in flow with simulated responses.
 
 Increase the version and code in `android/build.sh` for each update.

@@ -1,4 +1,6 @@
-# Mercury through Plaid
+# Standalone Mercury viewer
+
+For the Android app, follow [Connect Mercury](../README.md#connect-mercury). This desktop viewer creates its own Plaid connection.
 
 Run the standalone viewer on your own computer with Python 3.10 or later.
 The MR Moqui development server must stay free of real data and credentials.

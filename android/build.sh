@@ -6,8 +6,8 @@ src=$(realpath "${MR_MOQUI:-../mr-moqui}")
 keys=${FINANCE_KEYS:-$HOME/.config/mr-finance}
 sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
 bt="$sdk/build-tools/36.0.0"
-version=0.1.8
-code=9
+version=0.1.9
+code=10
 out="$root/build"
 mkdir -p "$out"
 tmp=$(mktemp -d "$out/res.XXXXXXXX")

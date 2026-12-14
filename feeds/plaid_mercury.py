@@ -20,7 +20,7 @@ from statement import NoRedirect
 ROOT = Path(__file__).resolve().parent
 ROUTES = frozenset({
     "institutions/search", "link/token/create", "link/token/get", "item/public_token/exchange",
-    "accounts/get", "transactions/sync", "item/remove"
+    "accounts/get", "transactions/sync", "item/get", "item/remove"
 })
 
 
