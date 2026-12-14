@@ -6,8 +6,8 @@ src=$(realpath "${MR_MOQUI:-../mr-moqui}")
 keys=${FINANCE_KEYS:-$HOME/.config/mr-finance}
 sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
 bt="$sdk/build-tools/36.0.0"
-version=0.1.4
-code=5
+version=0.1.5
+code=6
 out="$root/build"
 mkdir -p "$out"
 tmp=$(mktemp -d "$out/res.XXXXXXXX")
@@ -30,9 +30,13 @@ export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-2}
 export MOQUI_ANDROID_KEYSTORE="$keys/app.jks" MOQUI_ANDROID_KEY_ALIAS=finance
 MOQUI_ANDROID_KEYSTORE_PASSWORD=$(cat "$keys/password")
 export MOQUI_ANDROID_KEYSTORE_PASSWORD
-config=$(printf '{"version":"%s","bundle":{"android":{"versionCode":%s}}}' "$version" "$code")
+export FINANCE_STAGE="$root/android/stage.py" FINANCE_TARGET="$src/target"
+# Tauri runs the hook after moq has staged its standard mobile shell.
+rm -rf -- "$FINANCE_TARGET/finance-shell"
+config=$(python3 "$FINANCE_STAGE" "$version" "$code")
 cd "$src"
 ./moq android build --release -- --target aarch64 --apk --config "$config"
+cmp "$root/android/finance.js" "$FINANCE_TARGET/finance-shell/shell/js/finance.js"
 apk="$out/mr-finance-$version.apk"
 cp crates/moqui-mobile/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "$apk"
 "$bt/apksigner" verify --print-certs "$apk"

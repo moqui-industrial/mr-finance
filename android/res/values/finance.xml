@@ -1,0 +1,4 @@
+<resources>
+    <string name="force_stopped_title">Mr. Finance restarted</string>
+    <string name="force_stopped_reason">Android stopped the app. Check your connection and refresh your books before relying on the balances.</string>
+</resources>

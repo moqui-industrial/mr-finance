@@ -11,11 +11,16 @@ See the [private hardware preview](private/README.md) for separate local books a
 3. Return to the installer. Tap **Install**, then **Open**. You can turn off the browser permission now.
 4. In Obtainium, tap **Add App**. Paste `https://github.com/moqui/mr-finance` into **App source URL**.
 5. Tap **Add**, then **Install**. If prompted, allow installs from Obtainium and return to confirm.
-6. Open **Mr. Finance**. Enter the MR Moqui server address and your account details.
-7. Choose **This is my device** or **Shared device**. Tap **Sign in**.
+6. Open **Mr. Finance**. Enter the MR Moqui server address. Tap **Continue**.
+7. Verify the displayed address. Enter your username and password. Tap **Sign in**. Enter a verification code if requested.
 8. Select an organization in Banking. Return to Finance and tap **Check again**.
 
-The ARM64 Android build uses MR Moqui's mobile client and its sign-in screen.
+The Android app checks the server before it asks for credentials. If your server requires a VPN, connect it first.
+If the check fails, verify the address and VPN, then tap **Try again**. Use **Change** to correct the address.
+Single sign-on appears only when the server offers it. New accounts default to shared-device storage.
+A previously saved personal account keeps its storage policy until you remove it.
+
+The ARM64 Android build uses MR Moqui's mobile client with a Finance sign-in screen.
 After an update from the browser version, sign in again. Browser sessions stay in the browser.
 The shared mobile client includes communication features and requests their permissions. Banking does not require access to contacts, microphone or location.
 Finance needs a network connection. Without an active organization, it shows setup instructions.
@@ -53,6 +58,9 @@ keytool -genkeypair -alias finance -keystore "$FINANCE_KEYS/app.jks" \
   -keyalg RSA -keysize 3072 -validity 12000 -dname 'CN=Mr. Finance'
 android/build.sh
 ```
+
+The build stages a separate Finance shell under the framework’s target directory. It leaves the framework source unchanged.
+Run `gjs -m android/check-signin.js "$MR_MOQUI/target/finance-shell"` to check the staged sign-in flow with simulated responses.
 
 Increase the version and code in `android/build.sh` for each update.
 Publish the verified APK from `build/` as the single APK on the matching GitHub release.
