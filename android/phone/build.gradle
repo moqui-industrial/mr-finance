@@ -1,0 +1,26 @@
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath 'com.android.tools.build:gradle:9.3.1' }
+}
+apply plugin: 'com.android.application'
+android {
+    namespace = "org.moqui.mrfinance"
+    compileSdk = 37
+    defaultConfig {
+        applicationId = "org.moqui.mrfinance"
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 14
+        versionName = "0.1.13"
+    }
+    sourceSets.main {
+        manifest.srcFile 'AndroidManifest.xml'
+        res.srcDirs = ['../res', 'build/icons']
+        java.srcDirs = ['src/main/java']
+    }
+}
+dependencies {
+    implementation 'androidx.activity:activity:1.12.4'
+    implementation 'com.google.code.gson:gson:2.13.2'
+    testImplementation 'junit:junit:4.13.2'
+}

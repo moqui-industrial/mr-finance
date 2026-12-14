@@ -4,3 +4,7 @@
 *.apk
 *.env
 __pycache__/
+
+/android/phone/.gradle/
+/android/phone/build/
+/android/phone/.kotlin/
