@@ -153,7 +153,7 @@ class FinanceActivity : ComponentActivity() {
         text("1   Create a Plaid developer account",17,ink,true)
         text("Eligible US and Canadian developers can use real accounts for free. Trial has a lifetime limit of 10 connections.")
         text("2   Enable Transactions",17,ink,true)
-        text("In Build → API, add org.moqui.finance as an allowed Android package. Choose your use case in Customize → Link.")
+        text("In Build → API, add org.moqui.mrfinance as an allowed Android package. Choose your use case in Customize → Link.")
         text("3   Start your connector",17,ink,true)
         text("Follow the setup guide on your trusted Linux computer. Enter developer keys only in its terminal. Keep it online.")
         action("I have an invitation") { pair() }

@@ -58,7 +58,7 @@ class MobileTest(unittest.TestCase):
         ]
         result = self.request("start", update=False)
         self.assertEqual(self.provider.call_args.kwargs["products"], ["transactions"])
-        self.assertIn("android_package_name", self.provider.call_args.kwargs)
+        self.assertEqual(self.provider.call_args.kwargs["android_package_name"], "org.moqui.mrfinance")
         return result["attempt"]
 
     def test_link_then_select_more_without_second_exchange(self):

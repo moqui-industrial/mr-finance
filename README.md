@@ -7,6 +7,20 @@ Each installation belongs to one owner. You do not need an MR Moqui login to use
 This release is a preview. We tested the connection logic with simulated Plaid responses.
 Live Mercury authorization and account coverage still need verification. Never share your developer keys or an invitation.
 
+## Moving from 0.1.9 or earlier
+
+Version 0.1.10 uses `org.moqui.mrfinance`. Android installs it alongside `org.moqui.finance`.
+Both icons say Mr. Finance. Check the version in Android App info.
+
+1. Add `org.moqui.mrfinance` to [Plaid’s allowed Android packages](https://plaid.com/docs/link/android/).
+2. Install the [new APK](https://github.com/moqui/mr-finance/releases/download/v0.1.10/mr-finance-0.1.10.apk). Keep the old installation until you verify access.
+3. In Obtainium, stop tracking the old entry without uninstalling it. Add the repository again and verify the new package ID.
+4. If already paired, stop the old connector. Use the same Linux login and the new release checkout. Run `./feeds/connect pair`.
+5. Tap **I have an invitation** in the new app. Pairing replaces the previous phone key. Existing Plaid connections stay on the computer.
+6. If you use MR Moqui, sign in again. Android keeps the two installations’ local data separate.
+
+First-time users can start below.
+
 ## Install on Android
 
 Use an ARM64 phone with Android 8 or later and a screen lock.
@@ -17,7 +31,7 @@ Install [Mr. Finance](https://github.com/moqui/mr-finance/releases/latest) direc
 3. Return to the installer. Tap **Install**, then **Open**. You can turn off the browser permission now.
 4. In Obtainium, tap **Add App**. Paste `https://github.com/moqui/mr-finance` into **App source URL**.
 5. Tap **Add**, then **Install**. If prompted, allow installs from Obtainium and return to confirm.
-6. Open **Mr. Finance → Set up my Plaid Trial**. Use version 0.1.9 or later.
+6. Open **Mr. Finance → Set up my Plaid Trial**. Use version 0.1.10 or later.
 7. If prompted, tap **Open app settings → Permissions → Network → Allow**. Return to Mr. Finance.
 
 ## Connect Mercury
@@ -27,7 +41,7 @@ Install [Mr. Finance](https://github.com/moqui/mr-finance/releases/latest) direc
 1. [Sign up for Plaid](https://dashboard.plaid.com/signup) and verify your email. Use your actual individual or business details.
 2. [Apply for Trial](https://dashboard.plaid.com/trial-plan). Complete identity verification and review the agreement before accepting.
 3. Select **Transactions**. Under **Customize → Link**, choose the use case that describes your financial management app.
-4. Under **Build → API → Allowed Android package names**, add `org.moqui.finance`. Save changes.
+4. Under **Build → API → Allowed Android package names**, add `org.moqui.mrfinance`. Save changes.
 5. Check **Account Select** in your default Link customization. Allow multiple accounts if you want to select several.
 6. Open [Build → Keys](https://dashboard.plaid.com/developers/keys). Keep the client ID and production secret there until the connector prompts you.
 
@@ -50,7 +64,7 @@ Use a private Linux login and encrypted storage.
 5. Download the matching release and run the connector.
 
 ```sh
-git clone --branch v0.1.9 https://github.com/moqui/mr-finance.git
+git clone --branch v0.1.10 https://github.com/moqui/mr-finance.git
 cd mr-finance
 ./feeds/connect
 ```

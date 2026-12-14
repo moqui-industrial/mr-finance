@@ -6,8 +6,8 @@ src=$(realpath "${MR_MOQUI:-../mr-moqui}")
 keys=${FINANCE_KEYS:-$HOME/.config/mr-finance}
 sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
 bt="$sdk/build-tools/36.0.0"
-version=0.1.9
-code=10
+version=0.1.10
+code=11
 out="$root/build"
 mkdir -p "$out"
 tmp=$(mktemp -d "$out/res.XXXXXXXX")
@@ -23,7 +23,7 @@ for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
 done
 cp "$tmp/mipmap-anydpi-v26/ic_launcher.xml" "$tmp/mipmap-anydpi-v26/ic_launcher_round.xml"
 export MOQUI_CLIENT_CONF="$root/android/client-conf.xml" MOQUI_ANDROID_RES="$tmp"
-export MOQUI_ANDROID_APP_ID=org.moqui.finance MOQUI_ANDROID_APP_LABEL='Mr. Finance'
+export MOQUI_ANDROID_APP_ID=org.moqui.mrfinance MOQUI_ANDROID_APP_LABEL='Mr. Finance'
 # Keep local checkout and dependency paths out of the published library.
 export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$src=/src"
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-2}
@@ -41,4 +41,9 @@ apk="$out/mr-finance-$version.apk"
 cp crates/moqui-mobile/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "$apk"
 "$bt/apksigner" verify --print-certs "$apk"
 "$bt/aapt" dump badging "$apk" | grep -E '^(package:|application:|launchable-activity:|targetSdkVersion:)'
+package=$("$bt/aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+if [[ "$package" != "$MOQUI_ANDROID_APP_ID" ]]; then
+    echo "Unexpected APK package: $package" >&2
+    exit 1
+fi
 sha256sum "$apk"

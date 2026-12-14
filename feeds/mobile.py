@@ -116,7 +116,7 @@ class Mobile:
             if args["update"] is not bool(item):
                 raise PlaidError("Account status changed. Sign in to refresh.")
             fields = dict(client_name="Mr. Finance", country_codes=["US"], language="en",
-                          android_package_name="org.moqui.finance", user={"client_user_id": self.state["user"]})
+                          android_package_name="org.moqui.mrfinance", user={"client_user_id": self.state["user"]})
             if item:
                 fields.update(access_token=item["token"], update={"account_selection_enabled": True})
                 options = [item["institution"]]
