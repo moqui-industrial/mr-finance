@@ -28,7 +28,7 @@
         if (/no route|network is unreachable|host is unreachable|os error (101|113)\b/i.test(error))
             return "No network route to the server. Check your VPN’s app list for Mr. Finance." + suffix;
         if (/lookup|resolve|dns error|name or service not known/i.test(error))
-            return "Couldn’t find the server name. Check the address and your network’s DNS." + suffix;
+            return "Check Android Settings → Apps → Mr. Finance → Permissions → Network. If access is allowed, check the server name and DNS." + suffix;
         if (/refused|os error 111\b/i.test(error))
             return "The server refused the connection. Check the address and port." + suffix;
         if (/timed out|timeout|did not answer/i.test(error))

@@ -6,8 +6,8 @@ src=$(realpath "${MR_MOQUI:-../mr-moqui}")
 keys=${FINANCE_KEYS:-$HOME/.config/mr-finance}
 sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
 bt="$sdk/build-tools/36.0.0"
-version=0.1.7
-code=8
+version=0.1.8
+code=9
 out="$root/build"
 mkdir -p "$out"
 tmp=$(mktemp -d "$out/res.XXXXXXXX")
@@ -35,7 +35,7 @@ export FINANCE_STAGE="$root/android/stage.py" FINANCE_TARGET="$src/target"
 rm -rf -- "$FINANCE_TARGET/finance-shell"
 config=$(python3 "$FINANCE_STAGE" "$version" "$code")
 cd "$src"
-./moq android build --release -- --target aarch64 --apk --config "$config"
+python3 "$root/android/native.py" ./moq android build --release -- --target aarch64 --apk --config "$config"
 cmp "$root/android/finance.js" "$FINANCE_TARGET/finance-shell/shell/js/finance.js"
 apk="$out/mr-finance-$version.apk"
 cp crates/moqui-mobile/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "$apk"

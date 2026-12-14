@@ -75,7 +75,7 @@ vm.savePreference(false);
 check(!saved.size, 'forget address');
 await vm.checkServer();
 check(calls === 1 && view().includes('Android 101') && !vm.checking, 'route diagnosis');
-for (const [error, hint] of [['os error 13','denied'],['certificate','certificate'],['dns error','DNS'],
+for (const [error, hint] of [['os error 13','denied'],['certificate','certificate'],['dns error','Permissions → Network'],
          ['operation timed out','timed out'],['os error 111','refused']]) {
     window.moquiDesktop.ssoProviders = async () => { throw new Error(error); };
     await vm.checkServer();

@@ -18,11 +18,12 @@ See the [private hardware preview](private/README.md) for separate local books a
 The Android app signs in directly with the MR Moqui mobile client. No browser or separate connection check is required.
 **Remember server address** stores the address locally. Clear it to forget the saved address.
 **Test connection** checks the server without sending your username or password. It cannot block sign-in.
+If Android blocks network access, tap **Open app settings → Permissions → Network → Allow**. Return to Finance and tap **Test connection**.
 If your server requires a VPN, make sure this app can use it. Check [Tailscale’s Android app exclusions](https://tailscale.com/docs/features/client/android-app-split-tunneling).
 New accounts default to shared-device storage. Existing personal accounts retain their storage policy until removed.
 
 The ARM64 Android build uses MR Moqui's mobile client with a Finance sign-in screen.
-The shared mobile client includes communication features and requests their permissions. Banking does not require access to contacts, microphone or location.
+Finance skips the shared client’s call setup. Banking does not require access to contacts, microphone or location.
 Finance needs a network connection. Without an active organization, it shows setup instructions.
 The [Mercury setup guide](feeds/README.md) explains the separate read-only Plaid connection.
 
@@ -59,7 +60,7 @@ keytool -genkeypair -alias finance -keystore "$FINANCE_KEYS/app.jks" \
 android/build.sh
 ```
 
-The build stages a separate Finance shell under the framework’s target directory. It leaves the framework source unchanged.
+The build stages a separate Finance shell under the framework’s target directory. Use a dedicated checkout. The build temporarily adapts MainActivity and restores it when the build exits.
 Run `gjs -m android/check-signin.js "$MR_MOQUI/target/finance-shell"` to check the staged sign-in flow with simulated responses.
 
 Increase the version and code in `android/build.sh` for each update.
