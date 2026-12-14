@@ -23,6 +23,8 @@ def launcher(source):
     end = source.index('            </intent-filter>', start) + len('            </intent-filter>')
     original = source[start:end]
     activity = """
+        <activity android:name=".PairScanner" android:exported="false"
+            android:theme="@style/zxing_CaptureTheme" android:screenOrientation="portrait"/>
         <activity android:name=".FinanceActivity" android:exported="true"
             android:windowSoftInputMode="adjustResize" android:label="Mr. Finance">
 """ + original + """
@@ -53,7 +55,7 @@ if __name__ == "__main__":
     with ExitStack() as stack:
         stage(stack, activity, customize(activity.read_text()).encode())
         stage(stack, manifest, launcher(manifest.read_text()).encode())
-        stage(stack, gradle, gradle.read_bytes() + b'\ndependencies { implementation("com.plaid.link:sdk-core:6.4.0") }\n')
+        stage(stack, gradle, gradle.read_bytes() + b'\ndependencies { implementation("com.plaid.link:sdk-core:6.4.0"); implementation("com.journeyapps:zxing-android-embedded:4.3.0") }\n')
         for name in ("FinanceActivity.kt", "FinanceClient.kt"):
             if (java / name).exists():
                 raise RuntimeError(f"Unexpected {name} in build checkout")

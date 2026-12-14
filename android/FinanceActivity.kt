@@ -17,6 +17,17 @@ import com.plaid.link.Plaid
 import com.plaid.link.configuration.LinkTokenConfiguration
 import com.plaid.link.result.LinkSuccess
 import org.json.JSONObject
+import com.journeyapps.barcodescanner.CaptureActivity
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+
+class PairScanner : CaptureActivity() {
+    override fun onCreate(state: Bundle?) {
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (android.os.Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(true)
+        super.onCreate(state)
+    }
+}
 
 /** Bank records stay in native views. Only an explicit accounting action opens the hosted client. */
 class FinanceActivity : ComponentActivity() {
@@ -39,6 +50,24 @@ class FinanceActivity : ComponentActivity() {
     private val back = object : androidx.activity.OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = backAction()
     }
+    private val scanner = registerForActivityResult(ScanContract()) { result ->
+        external = false
+        val value = result.contents
+        if (value == null) guide(4)
+        else if (!value.startsWith("MRFINANCE1:") || !confirmInvitation(value.removePrefix("MRFINANCE1:"))) {
+            guide(4, "Scan the code shown by Mr. Finance Connect on your computer.")
+        }
+    }
+    private fun scan() {
+        val options = ScanOptions().setCaptureActivity(PairScanner::class.java)
+            .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+            .setPrompt("Scan the code on your computer").setBeepEnabled(false)
+            .setBarcodeImageEnabled(false).setOrientationLocked(false)
+        external = true
+        try { scanner.launch(options) }
+        catch (_: android.content.ActivityNotFoundException) { external = false; pair() }
+    }
+
     private val unlock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         external = false
         if (result.resultCode != RESULT_OK) welcome()
@@ -158,17 +187,18 @@ class FinanceActivity : ComponentActivity() {
             text("Connect Mercury with Plaid. Review balances and transactions on this device.")
             val next = prefs.getInt("guide",1).coerceIn(1,4)
             action(if (next == 1) "Set up my Plaid Trial" else "Resume setup") { guide(next) }
-            action("I have an invitation",false) { pair() }
+            action("Scan pairing code",false) { scan() }
+            action("Paste invitation",false) { pair() }
         } else {
             text("Unlock your bank accounts with your phone’s screen lock.")
             action("Sign in to accounts") { authenticate() }
-            action("Pair another computer",false) { pair() }
+            action("Pair another computer",false) { guide(4) }
         }
         action("Sign in to MR Moqui",false) { startActivity(Intent(this, MainActivity::class.java)) }
         text("MR Moqui opens your accounting workspace. Live bank data stays separate.",14)
     }
     // Only a public guide position persists. Pairing secrets and bank data never enter saved state.
-    private fun guide(step: Int) {
+    private fun guide(step: Int, message: String = "") {
         invitation = ""
         guideStep = step
         prefs.edit().putInt("guide",step).apply()
@@ -199,17 +229,19 @@ class FinanceActivity : ComponentActivity() {
                 action("Open Plaid Link settings",false) { openInfo("https://dashboard.plaid.com/link") }
                 text("Choose the use case for managing your finances. Tap Publish.")
                 text("To share several accounts, allow multiple selections in Account Select.",14)
-                action("Continue to keys") { guide(4) }
+                action("Continue to pairing") { guide(4) }
             }
             4 -> {
-                header("Pair your computer",4)
-                text("Connect both devices to the same Tailscale network. Enable HTTPS. Use a trusted Linux computer.")
-                text("Open Build → Keys on your computer. Run this in the Mr. Finance folder:",16,ink,true)
-                text("./feeds/connect pair",18,teal,true).setTextIsSelectable(true)
-                action("First time on Linux?",false) { computerHelp() }
-                action("Open Plaid keys",false) { openInfo("https://dashboard.plaid.com/developers/keys") }
-                text("Enter the client ID and production secret only at the terminal prompts. Leave the terminal open.")
-                action("Paste invitation") { pair() }
+                header("Scan your computer’s code",4)
+                if (message.isNotEmpty()) text(message,15,Color.rgb(155,59,35))
+                text("On your Linux computer",17,teal,true)
+                text("Open Mr. Finance Connect. If you don’t have it yet, tap Computer setup below.")
+                text("Enter your Plaid client ID and production secret there. A QR code will appear.")
+                text("On this phone",17,teal,true)
+                text("Scan the code, check the computer name and unlock your phone.")
+                action("Scan pairing code") { scan() }
+                action("Computer setup",false) { computerHelp() }
+                action("Paste invitation instead",false) { pair() }
             }
             else -> { welcome(); return }
         }
@@ -217,14 +249,15 @@ class FinanceActivity : ComponentActivity() {
     }
 
     private fun computerHelp() {
-        header("Start the connector",4)
-        text("Use Linux with Git, Python 3.10+, Python cryptography, systemd-creds --user and Tailscale.")
-        val commands = "git clone --branch v" + packageManager.getPackageInfo(packageName,0).versionName +
-            " https://github.com/moqui/mr-finance.git && cd mr-finance && ./feeds/connect pair"
-        text(commands,15,ink,true).setTextIsSelectable(true)
-        action("Copy commands",false) { copyText("Linux setup",commands) }
-        text("Allow Tailscale Serve on port 9443. Keep this connection private. The invitation expires after 10 minutes.")
-        text("Already running? Stop the connector with Ctrl+C before pairing again.",14)
+        header("On your Linux computer",4)
+        text("1   Connect both devices to the same Tailscale network. Enable HTTPS.")
+        text("2   Download mr-finance.pyz from the latest release on your computer.")
+        text("github.com/moqui/mr-finance/releases/latest",14,teal,true).setTextIsSelectable(true)
+        text("3   Open Terminal and run:")
+        text("python3 ~/Downloads/mr-finance.pyz",16,ink,true).setTextIsSelectable(true)
+        text("4   Get your keys from dashboard.plaid.com/developers/keys. Paste each into Terminal when asked. Typing stays hidden.")
+        text("Keep the terminal open. The code expires after 10 minutes. Restart the connector to get a new code.",14)
+        action("Scan pairing code") { scan() }
         action("Back to pairing") { guide(4) }
         backAction = { guide(4) }
     }
@@ -258,24 +291,26 @@ class FinanceActivity : ComponentActivity() {
         val note = text("Never paste a bank password or Plaid developer secret.",14)
         action("Continue") {
             val value = field.text.toString().trim()
-            val code = value.substringAfter('#',"")
-            val host = runCatching { FinanceClient.origin(value) }.getOrNull()
-            if (host == null || !code.matches(Regex("[A-Za-z0-9_-]{32,90}"))) {
-                note.text = "Paste the full invitation from your computer."
-            } else {
-                field.text.clear()
-                guideStep = 0
-                server = host
-                invitation = code
-                header("Confirm your computer",4)
-                backAction = { invitation = ""; pair() }
-                text(host,17,ink,true)
-                text("Continue only if this address matches your trusted computer.")
-                action("Pair with screen lock") { authenticate() }
-                action("Cancel",false) { welcome() }
-            }
+            field.text.clear()
+            if (!confirmInvitation(value)) note.text = "Paste the full invitation from your computer."
         }
         action("Back",false) { backAction() }
+    }
+    private fun confirmInvitation(value: String): Boolean {
+        val code = value.substringAfter('#',"")
+        val host = runCatching { FinanceClient.origin(value) }.getOrNull()
+        if (host == null || !code.matches(Regex("[A-Za-z0-9_-]{32,90}"))) return false
+        guideStep = 0
+        server = host
+        invitation = code
+        header("Is this your computer?",4)
+        back.isEnabled = true
+        backAction = { guide(4) }
+        text(host,17,ink,true)
+        text("Match this address to the one on your computer before continuing.")
+        action("Pair with screen lock") { authenticate() }
+        action("Cancel",false) { guide(4) }
+        return true
     }
     private fun authenticate() {
         try {

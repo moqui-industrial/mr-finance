@@ -13,10 +13,10 @@ Version 0.1.10 uses `org.moqui.mrfinance`. Android installs it alongside `org.mo
 Both icons say Mr. Finance. Check the version in Android App info.
 
 1. Add `org.moqui.mrfinance` to [Plaid’s allowed Android packages](https://plaid.com/docs/link/android/).
-2. Install the [new APK](https://github.com/moqui/mr-finance/releases/download/v0.1.10/mr-finance-0.1.10.apk). Keep the old installation until you verify access.
+2. Install the [new APK](https://github.com/moqui/mr-finance/releases/download/v0.1.12/mr-finance-0.1.12.apk). Keep the old installation until you verify access.
 3. In Obtainium, stop tracking the old entry without uninstalling it. Add the repository again and verify the new package ID.
-4. If already paired, stop the old connector. Use the same Linux login and the new release checkout. Run `./feeds/connect pair`.
-5. Tap **I have an invitation** in the new app. Pairing replaces the previous phone key. Existing Plaid connections stay on the computer.
+4. If already paired, stop the old connector. Download the new connector below. Use the same Linux login. Run `python3 ~/Downloads/mr-finance.pyz pair`.
+5. Tap **Scan pairing code** in the new app. Pairing replaces the previous phone key. Existing Plaid connections stay on the computer.
 6. If you use MR Moqui, sign in again. Android keeps the two installations’ local data separate.
 
 First-time users can start below.
@@ -31,7 +31,7 @@ Install [Mr. Finance](https://github.com/moqui/mr-finance/releases/latest) direc
 3. Return to the installer. Tap **Install**, then **Open**. You can turn off the browser permission now.
 4. In Obtainium, tap **Add App**. Paste `https://github.com/moqui/mr-finance` into **App source URL**.
 5. Tap **Add**, then **Install**. If prompted, allow installs from Obtainium and return to confirm.
-6. Open **Mr. Finance → Set up my Plaid Trial**. Use version 0.1.11 or later.
+6. Open **Mr. Finance → Set up my Plaid Trial**. Use version 0.1.12 or later.
 7. If prompted, tap **Open app settings → Permissions → Network → Allow**. Return to Mr. Finance.
 
 ## Connect Mercury
@@ -59,24 +59,19 @@ Use a private Linux login and encrypted storage.
 
 1. Install [Tailscale](https://tailscale.com/download) on the phone and computer. Sign in to the same private network.
 2. Enable [HTTPS](https://tailscale.com/kb/1153/enabling-https). Allow only your devices to reach the computer on TCP 9443.
-3. Use a Linux user session with Bash 5, Git, Python 3.10+, Python cryptography, and systemd-creds with `--user` support.
-4. Open a private terminal as your normal user. On Fedora, install missing packages with `sudo dnf install git python3-cryptography systemd`.
-5. Download the matching release and run the connector.
+3. Download [Mr. Finance Connect](https://github.com/moqui/mr-finance/releases/latest/download/mr-finance.pyz) to Downloads.
+4. Open Terminal. Run `python3 ~/Downloads/mr-finance.pyz`.
+5. Paste the client ID and production secret from [Build → Keys](https://dashboard.plaid.com/developers/keys) at the hidden prompts.
+6. Leave Terminal open. If Tailscale asks, enable private **Serve**. Never enable Funnel.
 
-```sh
-git clone --branch v0.1.11 https://github.com/moqui/mr-finance.git
-cd mr-finance
-./feeds/connect
-```
-
-6. Enter your client ID and production secret at the hidden prompts. Never paste them into chat, the APK, or a shell command.
-7. The connector checks Mercury availability and prints a one-time invitation. Leave this terminal open.
-8. If Tailscale asks to enable Serve, follow its instructions. Use **Serve** on the private network. Never use Funnel.
-9. Transfer the invitation privately to your phone. It expires in ten minutes. Do not open it in a browser.
+Use Bash 5, Python 3.10+, Python cryptography, libqrencode and systemd-creds with `--user` support.
+On Fedora, install missing dependencies with `sudo dnf install python3-cryptography qrencode-libs systemd`.
+To run from source, use `./feeds/connect`. Build the download with `python3 feeds/package_mobile.py`.
 
 ### 3. Pair and sign in
 
-1. Tap **Paste invitation** or **I have an invitation**. Paste the whole invitation, including the part after `#`.
+1. Tap **Scan pairing code**. Scan the computer screen within ten minutes.
+   If the camera is unavailable, tap **Paste invitation instead**. Transfer the full invitation privately, including the part after `#`.
 2. Check the computer address against your terminal. Tap **Pair with screen lock** and unlock your phone.
 3. Use **Personal accounts** for your own books. Tap **Switch to company** for business accounts you can access.
 4. Tap **Add account with Plaid**. Select Mercury. Authenticate only with Plaid or Mercury.
@@ -90,14 +85,14 @@ Avoid linking the same login in both views. A duplicate connection can consume a
 
 ### Return, disconnect, or recover
 
-- **Return:** Run `./feeds/connect` from the checkout if the connector stopped. Tap **Sign in to accounts** and unlock the phone.
+- **Return:** Run `python3 ~/Downloads/mr-finance.pyz` if the connector stopped. Tap **Sign in to accounts** and unlock the phone.
 - **Sign out:** Tap **Sign out** to clear the native account view. This leaves the Plaid connection active.
 - **Stop:** Press Ctrl+C in the terminal before changing settings. The private Serve proxy stops with the process.
-- **Expired invitation or new phone:** Run `./feeds/connect pair`. Successful pairing replaces the old phone.
-- **Lost phone:** Stop the connector. Run `./feeds/connect unpair` to remove the phone and outstanding invitation.
-- **Disconnect Mercury:** Stop the connector. Run `./feeds/connect disconnect --book personal` or `./feeds/connect disconnect --book company`.
+- **Expired invitation or new phone:** Run `python3 ~/Downloads/mr-finance.pyz pair`. Successful pairing replaces the old phone.
+- **Lost phone:** Stop the connector. Run `python3 ~/Downloads/mr-finance.pyz unpair` to remove the phone and outstanding invitation.
+- **Disconnect Mercury:** Stop the connector. Run `python3 ~/Downloads/mr-finance.pyz disconnect --book personal` or `python3 ~/Downloads/mr-finance.pyz disconnect --book company`.
   This revokes the selected connection. It does not restore a Trial slot.
-- **Rotated secret:** Run `./feeds/connect configure` with keys from the same project. Restart with `./feeds/connect`.
+- **Rotated secret:** Run `python3 ~/Downloads/mr-finance.pyz configure` with keys from the same project. Restart with `python3 ~/Downloads/mr-finance.pyz`.
 - **Unable to connect:** Check Android Network permission, [Tailscale app exclusions](https://tailscale.com/docs/features/client/android-app-split-tunneling), and the running terminal.
   Check that no other service uses TCP 9443 or local port 19443. Keep unrelated Serve routes intact.
 

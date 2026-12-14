@@ -18,6 +18,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+from pair_code import render
 from plaid_mercury import PlaidError, client, mercury, snapshot
 
 HOME = Path.home() / ".local/share/mr-finance/mobile"
@@ -88,6 +89,8 @@ class Mobile:
                     invite["code"], args["code"]):
                 raise PlaidError("Invitation invalid or expired. Create a new invitation on your computer.")
             self.commit(device=device, invite=None)
+            if sys.stdout.isatty():
+                print("Phone paired. Keep this window open. Tap Add account with Plaid.", flush=True)
             self.pending.clear()
             return {"paired": True}
         if device != self.state.get("device"):
@@ -199,12 +202,17 @@ def main():
     parser.add_argument("action", choices=["configure", "invite", "serve", "unpair", "disconnect"])
     parser.add_argument("--sandbox", action="store_true")
     parser.add_argument("--book", choices=BOOKS)
+    parser.add_argument("--if-needed", action="store_true")
     args = parser.parse_args()
     env = "sandbox" if args.sandbox else "production"
     os.umask(0o077)
     vault = Vault(env)
     state = vault.load()
     if args.action == "configure":
+        if not sys.stdin.isatty():
+            raise PlaidError("Use a private terminal to enter your keys.")
+        print("Open https://dashboard.plaid.com/developers/keys on this computer.")
+        print("Paste each key and press Enter. Input stays hidden. Never enter a bank password here.")
         cid = getpass.getpass("Plaid client ID: ").strip()
         secret = getpass.getpass("Plaid " + env + " secret: ").strip()
         if state.get("client", cid) != cid and any(state.get(book) for book in BOOKS):
@@ -231,12 +239,23 @@ def main():
         raise PlaidError("Check the Tailscale DNS name.")
     origin = "https://" + host + ":9443"
     if args.action == "invite":
+        if args.if_needed and state.get("device"):
+            print("Phone paired. Keep this window open. Tap Sign in to accounts on your phone.")
+            return
         if not sys.stdout.isatty():
             raise PlaidError("Open a private terminal to issue an invitation.")
         invite = dict(code=secrets.token_urlsafe(32), until=time.time()+600)
         vault.save(dict(state, invite=invite))
-        print("One use within 10 minutes. Pairing replaces the previous phone.")
-        print(origin + "#" + invite["code"])
+        invitation = origin + "#" + invite["code"]
+        print("Keep this window open. This private code expires in 10 minutes.")
+        print("Pairing replaces the previous phone. For Paste invitation, copy the line below.")
+        print(invitation)
+        try:
+            qr = render(invitation)
+            print("In Mr. Finance tap Scan pairing code. Check the name and unlock your phone.")
+            print(qr)
+        except (OSError, UnicodeError, AttributeError):
+            print("Use Paste invitation or install libqrencode for QR codes.")
         return
     with Server(("127.0.0.1", 19443), Handler) as server:
         server.api = Mobile(origin, env, state, vault.save, call)
@@ -247,7 +266,7 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        pass
+        sys.exit(130)
     except BlockingIOError:
         sys.exit("Stop the running connector before changing its settings.")
     except PlaidError as exc:

@@ -24,7 +24,11 @@ if [[ ! -e "$state" ]]; then
     python3 -B mobile.py configure
     set -- pair
 fi
-if [[ "${1:-start}" == pair ]]; then python3 -B mobile.py invite; fi
+if [[ "${1:-start}" == pair ]]; then
+    python3 -B mobile.py invite
+else
+    python3 -B mobile.py invite --if-needed
+fi
 python3 -B mobile.py serve &
 pid=$!
 cleanup() {
