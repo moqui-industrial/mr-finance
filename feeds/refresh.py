@@ -8,7 +8,16 @@ from pathlib import Path
 from subprocess import run
 
 
+def snapshot_inbox(script, state_root):
+    # Keep a symlinked component's installation path when locating its runtime.
+    addon = script.absolute().parent.parent.parent
+    if addon.parts[-3:] == ("runtime", "components", "addon"):
+        return addon.parent.parent / "tmp/mr-finance"
+    return state_root.parent / "inbox"
+
+
 def refresh(config, root, execute=run):
+    inbox = snapshot_inbox(Path(__file__), root)
     failures = 0
     seen = set()
     for index, item in enumerate(config, 1):
@@ -24,7 +33,7 @@ def refresh(config, root, execute=run):
             state.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             command = [sys.executable, "-B", str(Path(__file__).with_name("statement.py")), bank,
                        "--account", item["account"], "--organization", destination[0],
-                       "--method", destination[1], "--inbox", str(Path(__file__).resolve().parents[4] / "tmp/mr-finance"),
+                       "--method", destination[1], "--inbox", str(inbox),
                        "--state", str(state)]
             if not item["account"]:
                 raise ValueError("Missing account")

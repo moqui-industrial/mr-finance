@@ -95,6 +95,16 @@ class StatementTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 publish(state, directory, "ExampleOrg", "Checking", "1.00")
 
+    def test_snapshot_inbox(self):
+        from pathlib import Path
+        from refresh import snapshot_inbox
+        state = Path("/private/state")
+        for checkout in ("/app", "/work/projects/components/finance"):
+            self.assertEqual(snapshot_inbox(Path(checkout) / "feeds/refresh.py", state),
+                             Path("/private/inbox"))
+        script = Path("/app/runtime/components/addon/mr-home/feeds/refresh.py")
+        self.assertEqual(snapshot_inbox(script, state), Path("/app/runtime/tmp/mr-finance"))
+
     def test_refresh_continues_after_independent_failure(self):
         import contextlib
         import tempfile

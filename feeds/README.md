@@ -136,6 +136,8 @@ Place a JSON file outside the checkout. Use your sandbox identities in place of 
 
 Set MERCURY_SANDBOX_TOKEN, PLAID_CLIENT_ID, PLAID_SANDBOX_SECRET, MACU_SANDBOX_ACCESS_TOKEN and BLUEVINE_SANDBOX_ACCESS_TOKEN outside Moqui.
 Run `python3 -B refresh.py "$HOME/private/accounts.json"` from this directory.
+Standalone checkouts write snapshots to `inbox/` beside the configuration file. Provider state stays in `state/`.
+Under `runtime/components/addon/`, snapshots go to `runtime/tmp/mr-finance/`.
 It runs once. A local scheduler can call the same command with the same environment. Avoid overlapping runs.
 The exporter keeps a separate state file per destination next to the configuration. Failed sources do not block other sources.
 It refreshes the account files before the app imports them. It never writes journals.
