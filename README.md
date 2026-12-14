@@ -6,7 +6,7 @@ Use your own Plaid project, a screen lock and hardware-backed Android Keystore. 
 **Personal-use preview.** [Plaid advises against creating Link tokens on mobile](https://plaid.com/docs/link/android/).
 This phone-only build makes that call directly. A compromised phone or malicious update can capture your project secret and account tokens.
 Never enter shared, employer or customer credentials. Use a dedicated personal project only if you accept this risk.
-The tests use simulated responses. Live account access and device-specific vault authentication still need verification.
+The banking tests use simulated responses. Verify authenticated unlock on your device before entering real keys.
 
 ## Connect Mercury
 
@@ -21,13 +21,24 @@ Choose **Switch to Company** before linking a business login. Use one Mercury lo
 Both views share one project and phone unlock. Linking the same login twice can consume an extra Trial slot.
 Use **Plaid settings → Disconnect** for each view before deleting saved keys. Deleting local data cannot revoke a Plaid connection.
 
+## Test your phone first
+
+Tap **Test hardware vault**. This offline check uses disposable keys and random data.
+It checks hardware encryption and decryption. On Android 11 and later it also tests that an unauthorized operation fails.
+Tap **Test authenticated unlock** to encrypt test data. Tap **Unlock again to verify** to reopen it.
+Stop if the test fails. The test never opens your Plaid vault.
+
 ## Protect your keys
 
 The app requests StrongBox first and accepts hardware-backed trusted execution as a fallback.
 Android Keystore holds a non-exportable AES key. It wraps a random data key that encrypts the project credentials and Item tokens with AES-GCM.
 The encrypted file stays in private storage excluded from backups. Unlocking temporarily exposes the data key and credentials in app memory.
 Android 11 and later require authentication for each vault session. Earlier versions use a 20-second key authorization window.
-The app keeps balances and transactions in memory. Tap **Lock** to leave the dashboard.
+The app checks that secure hardware enforces authentication. New Android 15+ keys also require an unlocked device.
+The dashboard and key form close after two minutes of inactivity. Tap **Lock** to leave the dashboard immediately.
+The phone clears matching clipboard text after a standard paste on Android 9 and later when permitted.
+Clear any separate keyboard clipboard history yourself.
+Locking prevents new account requests. Requests already sent may finish. Cleanup can revoke a newly issued token if saving fails.
 If the phone is lost, revoke access and rotate your [Plaid credentials](https://dashboard.plaid.com/developers/keys).
 
 ## Updating from earlier versions

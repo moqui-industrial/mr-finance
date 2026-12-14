@@ -12,7 +12,7 @@ internal data class Account(val id: String, val title: String, val balance: Stri
 internal data class Entry(val at: String, val account: String, val name: String, val amount: String, val status: String)
 internal class PlaidFailure(val reason: String) : IOException()
 
-internal class Plaid(private val state: JsonObject, private val send: (String,JsonObject) -> JsonObject = ::post) {
+internal class Plaid(private val state: JsonObject, private val active: () -> Boolean = { true }, private val send: (String,JsonObject) -> JsonObject = ::post) {
     companion object {
         fun project(client: String, secret: String) = JsonObject().apply {
             addProperty("client_id",client)
@@ -48,11 +48,14 @@ internal class Plaid(private val state: JsonObject, private val send: (String,Js
         }
     }
 
-    private fun call(path: String, body: JsonObject.() -> Unit) = send(path, JsonObject().apply {
-        add("client_id",state.get("client_id"))
-        add("secret",state.get("secret"))
-        body()
-    })
+    private fun call(path: String, cleanup: Boolean = false, body: JsonObject.() -> Unit): JsonObject {
+        if (!cleanup && !active()) throw PlaidFailure("LOCKED")
+        return send(path, JsonObject().apply {
+            add("client_id",state.get("client_id"))
+            add("secret",state.get("secret"))
+            body()
+        })
+    }
     private fun token(book: String) = state.get(book).asString
     fun connected(book: String) = state.has(book)
     fun link(book: String): String {
@@ -96,7 +99,7 @@ internal class Plaid(private val state: JsonObject, private val send: (String,Js
             save()
         } catch (e: Exception) {
             state.remove(book)
-            try { call("item/remove") { addProperty("access_token",access) } }
+            try { call("item/remove",cleanup = true) { addProperty("access_token",access) } }
             catch (_: Exception) { throw PlaidFailure("CHECK_CONNECTION") }
             throw e
         }

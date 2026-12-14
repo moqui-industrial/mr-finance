@@ -81,4 +81,29 @@ class PlaidTest {
         assertEquals("item/remove",paths.last())
         assertFalse(api.connected("Personal"))
     }
+
+    @Test fun lockedSessionCannotReadOrDisconnect() {
+        state.addProperty("Company","fixture")
+        val locked = Plaid(state,active = { false }) { _,_ -> error("Network access while locked") }
+        assertThrows(PlaidFailure::class.java) { locked.accounts("Company") }
+        assertThrows(PlaidFailure::class.java) { locked.remove("Company") }
+        assertTrue(locked.connected("Company"))
+    }
+
+    @Test fun lockedDuringExchangeRevokesOnlyTheNewItem() {
+        api.link("Personal")
+        var active = true
+        val requests = mutableListOf<String>()
+        val attempt = Plaid(state,active = { active }) { path, body ->
+            requests.add(path)
+            if (path == "item/remove") assertEquals("just-issued",body["access_token"].asString)
+            active = false
+            JsonParser.parseString("""{"access_token":"just-issued"}""").asJsonObject
+        }
+        assertThrows(PlaidFailure::class.java) {
+            attempt.exchange("Personal","temporary","ins_fixture") { fail() }
+        }
+        assertEquals(listOf("item/public_token/exchange","item/remove"),requests)
+        assertFalse(attempt.connected("Personal"))
+    }
 }

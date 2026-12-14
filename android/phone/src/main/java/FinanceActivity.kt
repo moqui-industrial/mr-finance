@@ -26,6 +26,18 @@ class FinanceActivity : ComponentActivity() {
     private companion object {
         val busy = java.util.concurrent.atomic.AtomicBoolean()
     }
+    private var probe: VaultCheck? = null
+    private val idleLock = Runnable { home() }
+    private var sensitive = false
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        if (sensitive) armLock()
+    }
+    private fun armLock() {
+        sensitive = true
+        scroll.removeCallbacks(idleLock)
+        scroll.postDelayed(idleLock, 120_000)
+    }
     private var secretInput: EditText? = null
     private var book = "Personal"
     private val vault get() = Vault(this)
@@ -77,21 +89,31 @@ class FinanceActivity : ComponentActivity() {
             v.setPadding(b.left,b.top,b.right,b.bottom)
             w
         }
+        if (SDK_INT >= 29) scroll.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        scroll.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         setContentView(scroll)
         onBackPressedDispatcher.addCallback(this,back)
 
         home()
     }
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val blocked = MotionEvent.FLAG_WINDOW_IS_OBSCURED or
+            (if (SDK_INT >= 29) MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED else 0)
+        if (event.flags and blocked != 0) return false
+        return super.dispatchTouchEvent(event)
+    }
     override fun onStop() {
         super.onStop()
         secretInput?.text?.clear()
-        if (!legacy && !linking && !setup) {
+        if (!legacy && !linking && !setup && prompt == null) {
             home()
         }
     }
     override fun onDestroy() {
         token?.fill(0)
         prompt?.cancel()
+        scroll.removeCallbacks(idleLock)
+        probe?.let { runCatching { it.store.remove() } }
         super.onDestroy()
     }
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
@@ -136,6 +158,10 @@ class FinanceActivity : ComponentActivity() {
     private fun home(error: String = "") {
         generation++
         setup = false
+        sensitive = false
+        scroll.removeCallbacks(idleLock)
+        probe?.let { runCatching { it.store.remove() } }
+        probe = null
         prompt?.cancel()
         prompt = null
         token?.fill(0)
@@ -154,6 +180,7 @@ class FinanceActivity : ComponentActivity() {
             action("Enter Plaid keys") { connect() }
             action("Set up my Plaid Trial",false) { guide() }
         }
+        action("Test hardware vault",false) { checkVault() }
         val next = if (book == "Personal") "Company" else "Personal"
         action("Switch to " + next,false) { book = next; home() }
         if (getSharedPreferences("finance-link",MODE_PRIVATE).contains("origin"))
@@ -167,6 +194,66 @@ class FinanceActivity : ComponentActivity() {
                 }
             }
         }
+    }
+    private fun checkVault() {
+        back.isEnabled = true
+        header("Hardware vault test")
+        text("Offline test with disposable data. No Plaid keys or accounts are opened.")
+        val test = VaultCheck(this)
+        probe = test
+        try {
+            text(test.hardware(),16,teal,true)
+            if (!getSystemService(KeyguardManager::class.java).isDeviceSecure) {
+                val blocked = runCatching { test.store.prepare(true) }.isFailure
+                test.store.remove()
+                check(blocked)
+                text("No secure screen lock. Protected vault creation was blocked.",16,teal,true)
+                text("Set a PIN or password to test authenticated unlock.")
+            } else if (SDK_INT >= 30) {
+                test.unauthorized()
+                text(test.store.protection + " refused an operation without an unlock.",16,teal,true)
+                text("Optional: authenticate twice to write and reopen disposable data.")
+                action("Test authenticated unlock") { checkUnlock(test,true) }
+            } else text("Per-operation checks require Android 11 or later.")
+        } catch (_: Exception) {
+            text("Hardware vault test incomplete. Do not enter keys on this device.",16,Color.rgb(155,59,35),true)
+        }
+        action("Done",false) { home() }
+    }
+    private fun checkUnlock(test: VaultCheck, write: Boolean) {
+        if (SDK_INT < 30 || probe !== test) return
+        header(if (write) "Encrypt test data" else "Reopen test data")
+        val id = ++generation
+        try {
+            val cipher = test.store.prepare(write)
+            val signal = CancellationSignal()
+            prompt = signal
+            BiometricPrompt.Builder(this).setTitle("Test Mr. Finance vault")
+                .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL).build()
+                .authenticate(BiometricPrompt.CryptoObject(cipher),signal,mainExecutor,
+                    object : BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationError(code: Int, message: CharSequence) {
+                            if (generation == id) home("Test canceled. No bank connection was opened.")
+                        }
+                        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                            if (generation != id) return
+                            prompt = null
+                            try {
+                                check(result.cryptoObject?.cipher === cipher)
+                                if (write) {
+                                    test.write(cipher)
+                                    action("Unlock again to verify") { checkUnlock(test,false) }
+                                } else {
+                                    test.read(cipher)
+                                    test.store.remove()
+                                    header("Authenticated unlock passed")
+                                    text(test.store.protection + " protected the test data. Test key deleted.")
+                                    action("Done") { home() }
+                                }
+                            } catch (_: Exception) { home("Vault test failed. Do not enter keys.") }
+                        }
+                    })
+        } catch (_: Exception) { home("Vault test failed. Do not enter keys.") }
     }
     private fun settings() {
         back.isEnabled = true
@@ -199,10 +286,24 @@ class FinanceActivity : ComponentActivity() {
     private fun connect() {
         setup = true
         back.isEnabled = true
+        armLock()
         header("Your Plaid keys")
         text("Copy the client ID from Build → Keys. Return here and paste it. Repeat for the Production secret.")
         action("Open Plaid keys",false) { open("developers/keys") }
-        fun field(label: String) = EditText(this).apply {
+        fun field(label: String) = object : EditText(this@FinanceActivity) {
+            override fun onTextContextMenuItem(id: Int): Boolean {
+                val handled = super.onTextContextMenuItem(id)
+                if (handled && SDK_INT >= 28 && (id == android.R.id.paste || id == android.R.id.pasteAsPlainText)) {
+                    val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+                    runCatching {
+                        val clip = clipboard.primaryClip
+                        if (clip != null && clip.itemCount == 1 && text.length >= 8 &&
+                            android.text.TextUtils.equals(clip.getItemAt(0).text,text)) clipboard.clearPrimaryClip()
+                    }
+                }
+                return handled
+            }
+        }.apply {
             hint = label
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             isSaveEnabled = false
@@ -225,6 +326,8 @@ class FinanceActivity : ComponentActivity() {
             else {
                 client.text.clear()
                 secret.text.clear()
+                sensitive = false
+                scroll.removeCallbacks(idleLock)
                 setup = false
                 token = Plaid.project(cid,key).toString().toByteArray()
                 authenticate(Task.LINK)
@@ -270,7 +373,10 @@ class FinanceActivity : ComponentActivity() {
                             if (generation == id) home(message.toString())
                         }
                         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                            if (generation == id) access(result.cryptoObject?.cipher ?: return failed())
+                            if (generation != id) return
+                            prompt = null
+                            if (result.cryptoObject?.cipher !== cipher) return failed()
+                            access(cipher)
                         }
                     })
         } catch (_: Exception) { legacy = false; failed() }
@@ -320,7 +426,10 @@ class FinanceActivity : ComponentActivity() {
         }
         Thread {
             try {
-                val api = Plaid(session.state)
+                val deadline = android.os.SystemClock.elapsedRealtime() + 90_000
+                val api = Plaid(session.state, active = {
+                    generation == id && android.os.SystemClock.elapsedRealtime() < deadline
+                })
                 val connected = api.connected(view)
                 when (work) {
                     Task.RESET -> {
@@ -375,6 +484,7 @@ class FinanceActivity : ComponentActivity() {
         }.start()
     }
     private fun dashboard(accounts: List<Account>, rows: List<Entry>, missing: List<String>) {
+        armLock()
         header(book + " accounts")
         for (a in accounts) {
             text(a.title,15,teal,true)

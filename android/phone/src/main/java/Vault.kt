@@ -11,6 +11,8 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Hardware key wraps a random data key for this installation. No software key or plaintext fallback. */
 internal class Vault(context: Context, private val alias: String = "finance.plaid.v2") {
+    var protection = ""
+        private set
     private val file = AtomicFile(File(context.noBackupFilesDir, alias))
     private val store get() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     fun exists() = file.baseFile.exists()
@@ -30,6 +32,7 @@ internal class Vault(context: Context, private val alias: String = "finance.plai
         } else {
             spec.setUserAuthenticationValidityDurationSeconds(20)
         }
+        if (SDK_INT >= 35) spec.setUnlockedDeviceRequired(true)
         if (SDK_INT >= 28) spec.setIsStrongBoxBacked(strong)
         return KeyGenerator.getInstance("AES", "AndroidKeyStore").apply { init(spec.build()) }.generateKey()
     }
@@ -47,7 +50,14 @@ internal class Vault(context: Context, private val alias: String = "finance.plai
             check(info.securityLevel == KeyProperties.SECURITY_LEVEL_STRONGBOX ||
                 info.securityLevel == KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT)
         } else check(info.isInsideSecureHardware)
-        check(info.isUserAuthenticationRequired)
+        check(info.isUserAuthenticationRequired && info.isUserAuthenticationRequirementEnforcedBySecureHardware)
+        check(info.keySize == 256 && key.encoded == null)
+        if (SDK_INT >= 30) check(info.userAuthenticationValidityDurationSeconds <= 0)
+        protection = when {
+            SDK_INT < 31 -> "Hardware Keystore"
+            info.securityLevel == KeyProperties.SECURITY_LEVEL_STRONGBOX -> "StrongBox"
+            else -> "Trusted execution environment"
+        }
         return Cipher.getInstance("AES/GCM/NoPadding").apply {
             if (saving) init(Cipher.ENCRYPT_MODE, key)
             else init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, file.readFully().copyOfRange(0,12)))
