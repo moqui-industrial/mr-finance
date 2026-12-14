@@ -34,13 +34,18 @@ class FinanceActivity : ComponentActivity() {
     private var pending = ""
     private var institutions = emptySet<String>()
     private var editing = false
+    private var guideStep = 0
+    private var backAction: () -> Unit = {}
+    private val back = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = backAction()
+    }
     private val unlock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         external = false
         if (result.resultCode != RESULT_OK) welcome()
         else if (invitation.isEmpty()) refresh()
         else request("pair", JSONObject().put("code", invitation)) {
             invitation = ""
-            prefs.edit().putString("origin",server).apply()
+            prefs.edit().putString("origin",server).remove("guide").apply()
             refresh()
         }
     }
@@ -70,15 +75,26 @@ class FinanceActivity : ComponentActivity() {
             w
         }
         setContentView(scroll)
+        onBackPressedDispatcher.addCallback(this,back)
         welcome()
+        val saved = prefs.getInt("guide",0)
+        if (server.isEmpty() && saved in 1..4) guide(saved)
     }
     override fun onStop() {
         super.onStop()
-        if (!external) { generation++; welcome() }
+        if (!external && guideStep == 0) {
+            generation++
+            welcome()
+        } else if (!external && guideStep == 5) {
+            // Returning from another app to paste the invitation never restores typed secrets.
+            pair()
+        }
     }
     override fun onResume() {
         super.onResume()
         if (checkSelfPermission(android.Manifest.permission.INTERNET) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            guideStep = 0
+            back.isEnabled = false
             header("Allow network access")
             text("Open Permissions → Network → Allow. Return here to continue.")
             action("Open app settings") {
@@ -123,14 +139,16 @@ class FinanceActivity : ComponentActivity() {
         logo.gravity = Gravity.CENTER_VERTICAL
         logo.typeface = Typeface.SERIF
         if (step > 0) {
-            text("Step $step of 3",14,teal,true)
+            text("Step $step of 5",14,teal,true)
             pane.addView(ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply {
-                max = 3; progress = step; progressTintList = android.content.res.ColorStateList.valueOf(teal)
+                max = 5; progress = step; progressTintList = android.content.res.ColorStateList.valueOf(teal)
             })
         }
         text(title,29,ink,true)
     }
     private fun welcome(message: String = "") {
+        guideStep = 0
+        back.isEnabled = false
         invitation = ""
         server = prefs.getString("origin","") ?: ""
         book = prefs.getString("book","personal") ?: "personal"
@@ -138,7 +156,8 @@ class FinanceActivity : ComponentActivity() {
         if (message.isNotEmpty()) text(message,16,Color.rgb(155,59,35))
         if (server.isEmpty()) {
             text("Connect Mercury with Plaid. Review balances and transactions on this device.")
-            action("Set up my Plaid Trial") { setup() }
+            val next = prefs.getInt("guide",1).coerceIn(1,4)
+            action(if (next == 1) "Set up my Plaid Trial" else "Resume setup") { guide(next) }
             action("I have an invitation",false) { pair() }
         } else {
             text("Unlock your bank accounts with your phone’s screen lock.")
@@ -148,25 +167,83 @@ class FinanceActivity : ComponentActivity() {
         action("Sign in to MR Moqui",false) { startActivity(Intent(this, MainActivity::class.java)) }
         text("MR Moqui opens your accounting workspace. Live bank data stays separate.",14)
     }
-    private fun setup() {
-        header("Use your own Plaid Trial",1)
-        text("1   Create a Plaid developer account",17,ink,true)
-        text("Eligible US and Canadian developers can use real accounts for free. Trial has a lifetime limit of 10 connections.")
-        text("2   Enable Transactions",17,ink,true)
-        text("In Build → API, add org.moqui.mrfinance as an allowed Android package. Choose your use case in Customize → Link.")
-        text("3   Start your connector",17,ink,true)
-        text("Follow the setup guide on your trusted Linux computer. Enter developer keys only in its terminal. Keep it online.")
-        action("I have an invitation") { pair() }
-        action("Open Plaid signup",false) { openInfo("https://dashboard.plaid.com/signup") }
-        action("Setup guide",false) { openInfo("https://github.com/moqui/mr-finance#connect-mercury") }
-        action("Back",false) { welcome() }
+    // Only a public guide position persists. Pairing secrets and bank data never enter saved state.
+    private fun guide(step: Int) {
+        invitation = ""
+        guideStep = step
+        prefs.edit().putInt("guide",step).apply()
+        back.isEnabled = true
+        backAction = { if (step == 1) welcome() else guide(step-1) }
+        when (step) {
+            1 -> {
+                header("Set up Plaid",1)
+                text("Create your own developer account. Verify your email, apply for Trial and complete Plaid’s identity check.")
+                text("Trial includes Transactions for eligible US and Canadian developers. You can create 10 lifetime connections.",14)
+                action("Create Plaid account",false) { openInfo("https://dashboard.plaid.com/signup") }
+                action("Apply for Trial",false) { openInfo("https://dashboard.plaid.com/trial-plan") }
+                action("I have production access") { guide(2) }
+                action("Already added the package?",false) { guide(3) }
+            }
+            2 -> {
+                header("Register Android",2)
+                text("In Build → API, find Allowed Android package names. Choose Configure → Add New Android Package Name.")
+                text(packageName,20,ink,true)
+                action("Copy package name",false) { copyText("Android package",packageName) }
+                action("Open Plaid API settings",false) { openInfo("https://dashboard.plaid.com/developers/api") }
+                text("Paste the package name and tap Save Changes.")
+                action("I saved the package") { guide(3) }
+            }
+            3 -> {
+                header("Publish your use case",3)
+                text("Open your default Link customization. Find Data Transparency or Data Transparency Messaging.")
+                action("Open Plaid Link settings",false) { openInfo("https://dashboard.plaid.com/link") }
+                text("Choose the use case for managing your finances. Tap Publish.")
+                text("To share several accounts, allow multiple selections in Account Select.",14)
+                action("Continue to keys") { guide(4) }
+            }
+            4 -> {
+                header("Pair your computer",4)
+                text("Connect both devices to the same Tailscale network. Enable HTTPS. Use a trusted Linux computer.")
+                text("Open Build → Keys on your computer. Run this in the Mr. Finance folder:",16,ink,true)
+                text("./feeds/connect pair",18,teal,true).setTextIsSelectable(true)
+                action("First time on Linux?",false) { computerHelp() }
+                action("Open Plaid keys",false) { openInfo("https://dashboard.plaid.com/developers/keys") }
+                text("Enter the client ID and production secret only at the terminal prompts. Leave the terminal open.")
+                action("Paste invitation") { pair() }
+            }
+            else -> { welcome(); return }
+        }
+        action("Back",false) { backAction() }
+    }
+
+    private fun computerHelp() {
+        header("Start the connector",4)
+        text("Use Linux with Git, Python 3.10+, Python cryptography, systemd-creds --user and Tailscale.")
+        val commands = "git clone --branch v" + packageManager.getPackageInfo(packageName,0).versionName +
+            " https://github.com/moqui/mr-finance.git && cd mr-finance && ./feeds/connect pair"
+        text(commands,15,ink,true).setTextIsSelectable(true)
+        action("Copy commands",false) { copyText("Linux setup",commands) }
+        text("Allow Tailscale Serve on port 9443. Keep this connection private. The invitation expires after 10 minutes.")
+        text("Already running? Stop the connector with Ctrl+C before pairing again.",14)
+        action("Back to pairing") { guide(4) }
+        backAction = { guide(4) }
+    }
+
+    private fun copyText(label: String, value: String) {
+        getSystemService(android.content.ClipboardManager::class.java)
+            .setPrimaryClip(android.content.ClipData.newPlainText(label,value))
+        if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(this,"Copied",Toast.LENGTH_SHORT).show()
     }
     private fun openInfo(url: String) {
         try { startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url))) }
         catch (_: android.content.ActivityNotFoundException) { text(url) }
     }
     private fun pair() {
-        header("Pair your device",1)
+        invitation = ""
+        guideStep = 5
+        back.isEnabled = true
+        backAction = { if (prefs.getInt("guide",0)==4) guide(4) else welcome() }
+        header("Paste invitation",4)
         text("On your trusted computer, run the Mr. Finance connector. Paste its one-time invitation below.")
         val field = EditText(this).apply {
             hint = "Connection invitation"
@@ -187,16 +264,18 @@ class FinanceActivity : ComponentActivity() {
                 note.text = "Paste the full invitation from your computer."
             } else {
                 field.text.clear()
+                guideStep = 0
                 server = host
                 invitation = code
-                header("Confirm your computer",1)
+                header("Confirm your computer",4)
+                backAction = { invitation = ""; pair() }
                 text(host,17,ink,true)
                 text("Continue only if this address matches your trusted computer.")
                 action("Pair with screen lock") { authenticate() }
                 action("Cancel",false) { welcome() }
             }
         }
-        action("Back",false) { welcome() }
+        action("Back",false) { backAction() }
     }
     private fun authenticate() {
         try {
@@ -209,6 +288,7 @@ class FinanceActivity : ComponentActivity() {
         } catch (_: Exception) { external = false; welcome("Could not open your screen lock. Check device security settings.") }
     }
     private fun request(op: String, args: JSONObject = JSONObject(), done: (JSONObject) -> Unit) {
+        back.isEnabled = false
         val id = ++generation
         val target = server
         args.put("book",book)
@@ -228,32 +308,35 @@ class FinanceActivity : ComponentActivity() {
             }
         }.start()
     }
-    private fun add(update: Boolean) {
-        header(if (update) "Choose accounts" else "Connect Mercury",3)
-        text("1   Sign in through Plaid or Mercury.",17,ink,true)
+    private fun manageAccounts() {
+        back.isEnabled = true
+        backAction = { refresh() }
+        header("Choose accounts")
+        text("1   Select Mercury and sign in.",17,ink,true)
         text("2   Choose accounts for your $book book.",17,ink,true)
         text("3   Review balances and transactions here.",17,ink,true)
         text("Read-only access. Mr. Finance cannot move money.")
-        action("Continue with Plaid") {
-            request("start",JSONObject().put("update",update)) { result ->
-                pending = result.getString("attempt")
-                editing = update
-                val allowed = result.getJSONArray("institutions")
-                institutions = (0 until allowed.length()).map { allowed.getString(it) }.toSet()
-                val config = LinkTokenConfiguration.Builder().token(result.getString("link")).build()
-                val session = Plaid.createPlaidLinkSession(applicationContext,config)
-                external = true
-                link.launch(session)
-            }
-        }
+        action("Continue with Plaid") { startLink(true) }
         action("Cancel",false) { refresh() }
     }
+    private fun startLink(update: Boolean) {
+        request("start",JSONObject().put("update",update)) { result ->
+            pending = result.getString("attempt")
+            editing = update
+            val allowed = result.getJSONArray("institutions")
+            institutions = (0 until allowed.length()).map { allowed.getString(it) }.toSet()
+            val config = LinkTokenConfiguration.Builder().token(result.getString("link")).build()
+            val session = Plaid.createPlaidLinkSession(applicationContext,config)
+            external = true
+            link.launch(session)
+        }
+    }
     private fun refresh(): Unit = request("refresh") { data ->
-        header(if (book == "personal") "Personal accounts" else "Company accounts", if (data.has("accounts")) 0 else 2)
+        header(if (book == "personal") "Personal accounts" else "Company accounts", if (data.has("accounts")) 0 else 5)
         if (data.optBoolean("sandbox")) text("Sandbox · Test accounts only",15,teal,true)
         if (!data.has("accounts")) {
-            text("Choose where these accounts belong. Use one login per book. Adding the same login twice consumes another Trial connection.")
-            action("Add account") { add(false) }
+            text("Choose the right book. Select Mercury in Plaid, sign in and approve your accounts. Use each login once.")
+            action("Add account with Plaid") { startLink(false) }
         } else {
             val accounts = data.getJSONObject("accounts")
             if (data.optBoolean("reconnect")) text("Mercury needs your permission again. Choose Add or manage accounts.")
@@ -263,7 +346,7 @@ class FinanceActivity : ComponentActivity() {
                 text(a.getString("name")+"  ••"+a.optString("mask",""),16,ink,true)
                 text(a.optString("balance","Unavailable")+" "+a.getString("currency"),23,ink,true)
             }
-            action("Add or manage accounts") { add(true) }
+            action("Add or manage accounts") { manageAccounts() }
             action("Refresh",false) { refresh() }
         }
         action(if (book=="personal") "Switch to company" else "Switch to personal",false) {

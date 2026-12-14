@@ -31,7 +31,7 @@ Install [Mr. Finance](https://github.com/moqui/mr-finance/releases/latest) direc
 3. Return to the installer. Tap **Install**, then **Open**. You can turn off the browser permission now.
 4. In Obtainium, tap **Add App**. Paste `https://github.com/moqui/mr-finance` into **App source URL**.
 5. Tap **Add**, then **Install**. If prompted, allow installs from Obtainium and return to confirm.
-6. Open **Mr. Finance → Set up my Plaid Trial**. Use version 0.1.10 or later.
+6. Open **Mr. Finance → Set up my Plaid Trial**. Use version 0.1.11 or later.
 7. If prompted, tap **Open app settings → Permissions → Network → Allow**. Return to Mr. Finance.
 
 ## Connect Mercury
@@ -40,9 +40,9 @@ Install [Mr. Finance](https://github.com/moqui/mr-finance/releases/latest) direc
 
 1. [Sign up for Plaid](https://dashboard.plaid.com/signup) and verify your email. Use your actual individual or business details.
 2. [Apply for Trial](https://dashboard.plaid.com/trial-plan). Complete identity verification and review the agreement before accepting.
-3. Select **Transactions**. Under **Customize → Link**, choose the use case that describes your financial management app.
-4. Under **Build → API → Allowed Android package names**, add `org.moqui.mrfinance`. Save changes.
-5. Check **Account Select** in your default Link customization. Allow multiple accounts if you want to select several.
+3. Select **Transactions**. Continue after approval.
+4. Under [Build → API](https://dashboard.plaid.com/developers/api) → **Allowed Android package names**, add `org.moqui.mrfinance`. Save changes.
+5. Tap **I saved the package → Open Plaid Link settings**. In the [default customization](https://dashboard.plaid.com/link), open **Data Transparency**. Choose your financial management use case. Allow multiple accounts under **Account Select** if needed. Tap **Publish**.
 6. Open [Build → Keys](https://dashboard.plaid.com/developers/keys). Keep the client ID and production secret there until the connector prompts you.
 
 The [Trial plan](https://support.plaid.com/hc/en-us/articles/39994173227159-What-is-the-Plaid-Trial-plan) offers eligible US and Canadian developers ten lifetime production connections at no cost.
@@ -64,7 +64,7 @@ Use a private Linux login and encrypted storage.
 5. Download the matching release and run the connector.
 
 ```sh
-git clone --branch v0.1.10 https://github.com/moqui/mr-finance.git
+git clone --branch v0.1.11 https://github.com/moqui/mr-finance.git
 cd mr-finance
 ./feeds/connect
 ```
@@ -76,10 +76,10 @@ cd mr-finance
 
 ### 3. Pair and sign in
 
-1. Tap **I have an invitation**. Paste the whole invitation, including the part after `#`.
+1. Tap **Paste invitation** or **I have an invitation**. Paste the whole invitation, including the part after `#`.
 2. Check the computer address against your terminal. Tap **Pair with screen lock** and unlock your phone.
 3. Use **Personal accounts** for your own books. Tap **Switch to company** for business accounts you can access.
-4. Tap **Add account → Continue with Plaid**. Select Mercury. Authenticate only with Plaid or Mercury.
+4. Tap **Add account with Plaid**. Select Mercury. Authenticate only with Plaid or Mercury.
 5. Choose the accounts to share. Complete authorization and review the returned balances.
 6. Tap **Refresh** if transaction history is still loading. Pending activity can change.
 
