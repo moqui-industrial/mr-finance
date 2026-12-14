@@ -9,9 +9,8 @@ import java.security.KeyStore
 import javax.crypto.*
 import javax.crypto.spec.GCMParameterSpec
 
-/** One hardware key per book. No software key or plaintext fallback. */
-internal class Vault(context: Context, book: String) {
-    private val alias = "finance.mercury.v1." + book
+/** Hardware key wraps a random data key for this installation. No software key or plaintext fallback. */
+internal class Vault(context: Context, private val alias: String = "finance.plaid.v2") {
     private val file = AtomicFile(File(context.noBackupFilesDir, alias))
     private val store get() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     fun exists() = file.baseFile.exists()
@@ -55,24 +54,17 @@ internal class Vault(context: Context, book: String) {
         }
     }
 
-    fun seal(cipher: Cipher, bytes: ByteArray): ByteArray {
-        check(cipher.iv.size == 12)
-        return cipher.iv + cipher.doFinal(bytes)
-    }
-
-    fun save(sealed: ByteArray) {
+    private fun save(sealed: ByteArray) {
         val out = file.startWrite()
         try {
             out.write(sealed)
             file.finishWrite(out)
+            check(file.readFully().contentEquals(sealed))
         } catch (e: Exception) {
             file.failWrite(out)
             throw e
         }
     }
 
-    fun unlock(cipher: Cipher): ByteArray {
-        val bytes = file.readFully()
-        return cipher.doFinal(bytes, 12, bytes.size-12)
-    }
+    fun open(cipher: Cipher, input: ByteArray?) = Envelope.open(cipher,input,file::readFully,::save)
 }

@@ -17,15 +17,40 @@ import android.hardware.biometrics.BiometricPrompt
 import android.os.Build.VERSION.SDK_INT
 import android.os.CancellationSignal
 import javax.crypto.Cipher
+import com.plaid.link.OpenPlaidLink
+import com.plaid.link.Plaid as LinkSdk
+import com.plaid.link.configuration.LinkTokenConfiguration
+import com.plaid.link.result.LinkSuccess
 
 class FinanceActivity : ComponentActivity() {
+    private companion object {
+        val busy = java.util.concurrent.atomic.AtomicBoolean()
+    }
+    private var secretInput: EditText? = null
     private var book = "Personal"
-    private val vault get() = Vault(this, book)
+    private val vault get() = Vault(this)
     @Volatile private var generation = 0
     private var setup = false
     private var token: ByteArray? = null
     private var prompt: CancellationSignal? = null
     private var legacy = false
+    private enum class Task { VIEW, LINK, FINISH, REMOVE, RESET }
+    private var task = Task.VIEW
+    private var linking = false
+    private var updating = false
+    private var resultToken = ""
+    private var bank = ""
+    private val link = registerForActivityResult(OpenPlaidLink()) { result ->
+        if (!linking) return@registerForActivityResult home("Session expired. Open your accounts again.")
+        linking = false
+        if (result !is LinkSuccess) return@registerForActivityResult home("Plaid closed. Open your accounts to try again.")
+        if (updating) authenticate()
+        else {
+            resultToken = result.publicToken
+            bank = result.metadata.institution?.id.orEmpty()
+            authenticate(Task.FINISH)
+        }
+    }
     private val back = object : androidx.activity.OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = home()
     }
@@ -54,13 +79,14 @@ class FinanceActivity : ComponentActivity() {
         }
         setContentView(scroll)
         onBackPressedDispatcher.addCallback(this,back)
-        if (!vault.exists() && Vault(this,"Company").exists()) book = "Company"
+
         home()
     }
     override fun onStop() {
         super.onStop()
-        if (!legacy) {
-            if (setup) connect() else home()
+        secretInput?.text?.clear()
+        if (!legacy && !linking && !setup) {
+            home()
         }
     }
     override fun onDestroy() {
@@ -95,6 +121,8 @@ class FinanceActivity : ComponentActivity() {
         pane.addView(button, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(12) })
     }
     private fun header(title: String) {
+        secretInput?.text?.clear()
+        secretInput = null
         pane.removeAllViews()
         scroll.scrollTo(0,0)
         val logo = text("  Mr. Finance",23,ink,true)
@@ -113,76 +141,112 @@ class FinanceActivity : ComponentActivity() {
         token?.fill(0)
         token = null
         back.isEnabled = false
-        val saved = vault.exists()
-        header(if (saved) "Unlock your accounts" else "Connect Mercury")
+        resultToken = ""
+        bank = ""
+        header(if (vault.exists()) "Unlock your accounts" else "Connect Mercury with Plaid")
         if (error.isNotEmpty()) text(error,16,Color.rgb(155,59,35))
         text(book + "  ·  Mercury",17,teal,true)
-        if (saved) {
-            action("Unlock accounts") { authenticate() }
-            action("Remove connection",false) {
-                back.isEnabled = true
-                header("Remove " + book + " access?")
-                text("Revoke the token in Mercury first. Removing it here only deletes your phone’s copy.")
-                action("Open Mercury tokens") { openTokens() }
-                action("Delete from this phone",false) {
-                    try { vault.remove(); home() } catch (_: Exception) { failed() }
-                }
-                action("Cancel",false) { home() }
-            }
+        if (vault.exists()) {
+            action("Open accounts") { authenticate() }
+            action("Plaid settings",false) { settings() }
         } else {
-            text("See checking and savings balances and 30 days of transactions. Your phone connects directly to Mercury.")
-            action("Connect Mercury") { connect() }
+            text("Use your own Plaid Trial to see balances and 30 days of transactions on this phone.")
+            action("Enter Plaid keys") { connect() }
+            action("Set up my Plaid Trial",false) { guide() }
         }
         val next = if (book == "Personal") "Company" else "Personal"
         action("Switch to " + next,false) { book = next; home() }
-        text("Your phone’s hardware protects the encryption key. Unlock each time you check your accounts.",14)
         if (getSharedPreferences("finance-link",MODE_PRIVATE).contains("origin"))
-            text("Previous Plaid connection detected. Disconnect it separately. This update cannot revoke it.",14)
+            text("Disconnect any previous computer connection separately before linking the same login.",14)
+        for (old in listOf("Personal","Company")) {
+            val direct = Vault(this,"finance.mercury.v1." + old)
+            if (direct.exists()) {
+                text("Revoke your old $old API token in Mercury. It cannot be used with Plaid.",14)
+                action("Delete old $old token from phone",false) {
+                    try { direct.remove(); home() } catch (_: Exception) { failed() }
+                }
+            }
+        }
     }
-    private fun openTokens() {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://app.mercury.com/settings/tokens")))
-        } catch (_: Exception) { Toast.makeText(this,"Open Mercury → Settings → API Tokens",Toast.LENGTH_LONG).show() }
+    private fun settings() {
+        back.isEnabled = true
+        header("Plaid settings")
+        text("Disconnect removes the $book connection from Plaid. It does not restore Trial slots.")
+        action("Disconnect $book",false) { authenticate(Task.REMOVE) }
+        action("Manage accounts",false) { authenticate(Task.LINK) }
+        text("To change projects, disconnect both views first. Then delete your saved keys.",14)
+        action("Delete unlinked keys",false) { authenticate(Task.RESET) }
+        action("Back",false) { home() }
+    }
+    private fun open(path: String) {
+        try { startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://dashboard.plaid.com/" + path))) }
+        catch (_: Exception) { Toast.makeText(this,"Visit dashboard.plaid.com/" + path,Toast.LENGTH_LONG).show() }
+    }
+    private fun guide() {
+        setup = true
+        back.isEnabled = true
+        header("Set up your Plaid Trial")
+        text("1   Create a developer account. Apply for Trial with Transactions. Wait for production access.")
+        action("Create Plaid account",false) { open("signup") }
+        action("Apply for Trial",false) { open("trial-plan") }
+        text("2   Under Allowed Android package names, add this name and save.")
+        text("org.moqui.mrfinance",17,teal,true).setTextIsSelectable(true)
+        action("Open API settings",false) { open("developers/api") }
+        text("3   Open the default Link customization. In Data Transparency choose your use case. Enable multiple accounts in Account Select. Publish.")
+        action("Open Link settings",false) { open("link") }
+        action("Enter Plaid keys") { connect() }
     }
     private fun connect() {
         setup = true
         back.isEnabled = true
-        header("Connect " + book)
-        text("1   In Mercury, tap Create an API Token. Choose Read Only. Copy the token.")
-        action("Open Mercury tokens",false) { openTokens() }
-        text("2   Return here and paste the token. Never use a payment token or password.")
-        val field = EditText(this).apply {
-            hint = "Read-only API token"
+        header("Your Plaid keys")
+        text("Copy the client ID from Build → Keys. Return here and paste it. Repeat for the Production secret.")
+        action("Open Plaid keys",false) { open("developers/keys") }
+        fun field(label: String) = EditText(this).apply {
+            hint = label
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             isSaveEnabled = false
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
             filterTouchesWhenObscured = true
             imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             setSingleLine()
+            pane.addView(this)
         }
-        pane.addView(field)
-        val check = CheckBox(this).apply {
-            text = "I selected Read Only in Mercury"
-            isSaveEnabled = false
-            filterTouchesWhenObscured = true
-        }
-        pane.addView(check)
-        text("This token can read your financial data. Clear it from clipboard history after pasting.",14)
-        action("Verify and save") {
-            val value = field.text.toString().trim()
-            if (!check.isChecked) check.error = "Confirm the token permission first."
-            else if (value.length !in 16..4096 || value.any { it.code !in 33..126 }) field.error = "Paste the complete token."
+        val client = field("Client ID")
+        val secret = field("Production secret")
+        secretInput = secret
+        text("Use only your own project. Plaid advises against phone storage. Hardware encryption protects saved keys. A compromised phone can read them during use.",14)
+        text("Clear clipboard history. Never enter your bank password here.",14)
+        action("Save and open Plaid") {
+            val cid = client.text.toString().trim()
+            val key = secret.text.toString().trim()
+            if (cid.length !in 8..256) client.error = "Paste your Plaid client ID."
+            else if (key.length !in 16..256) secret.error = "Paste your Production secret."
             else {
-                field.text.clear()
-                token = value.toByteArray()
+                client.text.clear()
+                secret.text.clear()
                 setup = false
-                authenticate()
+                token = Plaid.project(cid,key).toString().toByteArray()
+                authenticate(Task.LINK)
             }
         }
         action("Cancel",false) { home() }
     }
-    private fun failed() = home("Could not access the hardware vault. Check your screen lock. If your key changed, remove and reconnect.")
-    private fun authenticate() {
+    private fun failed() {
+        home("Could not unlock the hardware vault. Check your screen lock. If the key was lost, revoke access in Plaid before resetting.")
+        if (vault.exists()) action("Reset unavailable vault",false) {
+            header("Delete local keys?")
+            back.isEnabled = true
+            text("This permanently removes this phone’s Plaid keys for both views. Revoke connections in Plaid separately.")
+            action("Delete local keys",false) {
+                if (!busy.get()) try { vault.remove(); home() } catch (_: Exception) { home("Could not reset the vault.") }
+            }
+            action("Cancel",false) { home() }
+        }
+    }
+    private fun authenticate(next: Task = Task.VIEW) {
+        if (busy.get()) return home("Finishing the previous Plaid request. Try again shortly.")
+        task = next
         val id = ++generation
         back.isEnabled = true
         header("Unlock with your screen lock")
@@ -211,46 +275,103 @@ class FinanceActivity : ComponentActivity() {
                     })
         } catch (_: Exception) { legacy = false; failed() }
     }
+    private fun explain(e: Exception) = when ((e as? PlaidFailure)?.reason) {
+        "INVALID_API_KEYS","INVALID_CREDENTIALS" -> "Check your client ID and Production secret in Plaid."
+        "MERCURY_UNAVAILABLE" -> "Mercury Transactions is unavailable for this project. Check Trial approval."
+        "WRONG_BANK" -> "Choose Mercury in Plaid."
+        "CHECK_CONNECTION" -> "Check your Plaid dashboard for an active connection before trying again."
+        "PRODUCT_NOT_READY" -> "Plaid is preparing transactions. Refresh in a few minutes."
+        "ITEM_LOGIN_REQUIRED","PENDING_EXPIRATION","PENDING_DISCONNECT" -> "Tap Manage accounts and sign in to Mercury again."
+        "INVALID_FIELD","INVALID_CONFIGURATION","INVALID_ANDROID_PACKAGE_NAME" -> "Check the Android package and publish your Link settings in Plaid."
+        "INVALID_ACCESS_TOKEN" -> "Your connection is invalid. Disconnect it in Plaid settings and reconnect."
+        "INVALID_PRODUCT","PRODUCTS_NOT_SUPPORTED","ACCESS_NOT_GRANTED" -> "Check production access to Transactions in your Plaid dashboard."
+        "LINKED" -> "Disconnect both views before deleting your keys."
+        else -> "Could not finish the Plaid request. Check network access and your Plaid project."
+    }
+
     private fun access(cipher: Cipher) {
         val id = ++generation
         val store = vault
         val raw = token
         token = null
-        val key: ByteArray
-        val sealed: ByteArray?
-        try {
-            key = raw ?: store.unlock(cipher)
-            sealed = if (raw != null) store.seal(cipher,raw) else null
-        } catch (_: Exception) { raw?.fill(0); return failed() }
-        header("Checking Mercury…")
+        if (!busy.compareAndSet(false,true)) {
+            raw?.fill(0)
+            return home("A Plaid request is still running. Try again shortly.")
+        }
+        val session = try { store.open(cipher,raw) } catch (_: Exception) {
+            busy.set(false)
+            return failed()
+        }
+            finally { raw?.fill(0) }
+        val work = task
+        val view = book
+        val publicToken = resultToken
+        val institution = bank
+        resultToken = ""
+        bank = ""
+        back.isEnabled = false
+        header("Checking Plaid…")
         pane.addView(ProgressBar(this))
+        fun show(block: () -> Unit) = runOnUiThread {
+            if (generation == id && !isDestroyed && !isFinishing) {
+                back.isEnabled = true
+                try { block() } catch (_: Exception) { linking = false; home("Could not open Plaid. Try again.") }
+            }
+        }
         Thread {
             try {
-                val api = Mercury.direct(key)
-                val accounts = api.accounts()
-                if (accounts.isEmpty()) {
-                    runOnUiThread { if (id == generation) home("No checking or savings accounts available with this token.") }
-                    return@Thread
+                val api = Plaid(session.state)
+                val connected = api.connected(view)
+                when (work) {
+                    Task.RESET -> {
+                        if (api.connected("Personal") || api.connected("Company")) throw PlaidFailure("LINKED")
+                        store.remove()
+                        show { home() }
+                        return@Thread
+                    }
+                    Task.REMOVE -> {
+                        if (connected) {
+                            api.remove(view)
+                            session.persist()
+                        }
+                        show { home(if (connected) "Disconnected." else "No connection for this view.") }
+                        return@Thread
+                    }
+                    Task.LINK -> {
+                        val linkToken = api.link(view)
+                        if (!connected) session.persist()
+                        show {
+                            updating = connected
+                            val config = LinkTokenConfiguration.Builder().token(linkToken).build()
+                            val sdk = LinkSdk.createPlaidLinkSession(applicationContext,config)
+                            linking = true
+                            link.launch(sdk)
+                        }
+                        return@Thread
+                    }
+                    Task.FINISH -> api.exchange(view,publicToken,institution) { session.persist() }
+                    Task.VIEW -> if (!connected) {
+                        show {
+                            header("Connect " + view)
+                            text("Select Mercury. Sign in and choose your accounts. Use each login in only one view.")
+                            action("Add account with Plaid") { authenticate(Task.LINK) }
+                            action("Back",false) { home() }
+                        }
+                        return@Thread
+                    }
                 }
-                val entries = mutableListOf<Entry>()
-                val missing = mutableListOf<String>()
-                for (a in accounts) {
-                    if (id != generation) return@Thread
-                    try { entries += api.history(a) { id == generation } }
-                    catch (_: Exception) { missing += a.title }
-                }
-                entries.sortByDescending { it.at }
-                runOnUiThread {
-                    if (id != generation) return@runOnUiThread
-                    if (sealed != null) try { store.save(sealed) } catch (_: Exception) { return@runOnUiThread failed() }
-                    dashboard(accounts,entries,missing)
-                }
+                val accounts = api.accounts(view)
+                val warnings = mutableListOf<String>()
+                val rows = try { api.history(view, accounts) { generation == id } }
+                    catch (e: Exception) { warnings.add(explain(e)); emptyList() }
+                show { dashboard(accounts,rows,warnings) }
             } catch (e: Exception) {
-                runOnUiThread {
-                    if (id == generation) home(if (e is Rejected) "Mercury denied access. Check the token and its permissions."
-                        else "Could not load Mercury accounts. Check network access and try again.")
-                }
-            } finally { key.fill(0) }
+                val message = explain(e)
+                show { home(message) }
+            } finally {
+                session.close()
+                busy.set(false)
+            }
         }.start()
     }
     private fun dashboard(accounts: List<Account>, rows: List<Entry>, missing: List<String>) {
@@ -260,9 +381,10 @@ class FinanceActivity : ComponentActivity() {
             text(a.balance,23,ink,true)
         }
         action("Refresh") { authenticate() }
+        action("Add or manage accounts",false) { authenticate(Task.LINK) }
         action("Lock",false) { home() }
         text("Transactions · Last 30 days",20,ink,true)
-        for (name in missing) text("Could not load activity for " + name + ". Refresh to retry.")
+        for (warning in missing) text(warning)
         if (rows.isEmpty() && missing.isEmpty()) text("No transactions in this period.")
         fun page(start: Int) {
             val end = minOf(start+40,rows.size)

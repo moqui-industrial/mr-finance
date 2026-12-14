@@ -1,41 +1,42 @@
 # Mr. Finance
 
-Use your Android phone to view Mercury checking and savings balances and the last 30 days of transactions.
-The phone talks directly to Mercury. You need a screen lock, hardware-backed Android Keystore and access to Mercury API tokens.
-No computer, Plaid account, VPN or MR Moqui login is required.
+Connect Mercury with Plaid Link on Android. View balances and the last 30 days of transactions.
+Use your own Plaid project, a screen lock and hardware-backed Android Keystore. No computer or MR Moqui login is required.
+
+**Personal-use preview.** [Plaid advises against creating Link tokens on mobile](https://plaid.com/docs/link/android/).
+This phone-only build makes that call directly. A compromised phone or malicious update can capture your project secret and account tokens.
+Never enter shared, employer or customer credentials. Use a dedicated personal project only if you accept this risk.
+The tests use simulated responses. Live account access and device-specific vault authentication still need verification.
 
 ## Connect Mercury
 
-1. Tap **Connect Mercury**. For business accounts, tap **Switch to Company** first.
-2. Tap **Open Mercury tokens**. Sign in to Mercury. Choose **Create an API Token → Read Only**.
-3. Copy the token. Return to Mr. Finance. Paste it and confirm **Read Only**.
-4. Tap **Verify and save**. Unlock your phone. Clear the token from your clipboard history.
+1. Tap **Set up my Plaid Trial**. [Sign up](https://dashboard.plaid.com/signup) and [apply for Trial](https://dashboard.plaid.com/trial-plan) with Transactions. Wait for production access.
+2. In [API settings](https://dashboard.plaid.com/developers/api), add `org.moqui.mrfinance` under **Allowed Android package names**. Save.
+3. Open the default [Link customization](https://dashboard.plaid.com/link). Choose your Data Transparency use case. Enable multiple accounts in Account Select. Publish.
+4. Tap **Enter Plaid keys**. Copy your client ID and Production secret from [Build → Keys](https://dashboard.plaid.com/developers/keys). Paste each into its field. Clear clipboard history.
+5. Tap **Save and open Plaid**. Unlock the phone. Choose Mercury and authorize your accounts in Link. Unlock again to finish.
+6. Tap **Refresh** if Plaid is preparing your history. Use **Add or manage accounts** to change account selection.
 
-Use only a [read-only token](https://docs.mercury.com/docs/getting-started).
-The app makes GET requests only. It cannot independently verify the permission tier you selected.
-A read-only token can expose financial records. Never share it or paste it in chat.
-If your Mercury account lacks API access, this connection method cannot work.
-One token per view covers the checking and savings accounts that token can read.
-Both views use the same phone unlock. They do not separate users.
-Credit and Treasury accounts are outside this version. Live Mercury authorization still needs verification.
+Choose **Switch to Company** before linking a business login. Use one Mercury login per view.
+Both views share one project and phone unlock. Linking the same login twice can consume an extra Trial slot.
+Use **Plaid settings → Disconnect** for each view before deleting saved keys. Deleting local data cannot revoke a Plaid connection.
 
-## Protect your token
+## Protect your keys
 
-Android Keystore holds a non-exportable AES-256 key per view. The app requests StrongBox first.
-It accepts a hardware-backed trusted execution environment as a fallback. Software keys fail the hardware check.
-The app saves only AES-GCM ciphertext and its nonce in private storage excluded from backup.
-Android 11 and later require authentication for each vault operation. Older versions use a 20-second key authorization window.
-The token must briefly exist in app memory during requests. A compromised phone or malicious update could read it.
-Balances and transactions stay in memory. Tap **Lock** to leave the dashboard.
-To disconnect, revoke the token in [Mercury](https://app.mercury.com/settings/tokens). Then tap **Remove connection → Delete from this phone**.
+The app requests StrongBox first and accepts hardware-backed trusted execution as a fallback.
+Android Keystore holds a non-exportable AES key. It wraps a random data key that encrypts the project credentials and Item tokens with AES-GCM.
+The encrypted file stays in private storage excluded from backups. Unlocking temporarily exposes the data key and credentials in app memory.
+Android 11 and later require authentication for each vault session. Earlier versions use a 20-second key authorization window.
+The app keeps balances and transactions in memory. Tap **Lock** to leave the dashboard.
+If the phone is lost, revoke access and rotate your [Plaid credentials](https://dashboard.plaid.com/developers/keys).
 
 ## Updating from earlier versions
 
-Version 0.1.13 replaces the Android Plaid and MR Moqui screens. The hosted accounting workspace remains separate.
-Updating cannot revoke a prior Plaid connection. Disconnect old accounts separately before retiring a connector.
-For the old Linux connector, stop it and run `python3 ~/Downloads/mr-finance.pyz disconnect --book personal`.
-Repeat for `company` if connected. Revoke old credentials at the provider.
-Versions before 0.1.10 use another Android package. Check that Obtainium tracks `org.moqui.mrfinance`.
+Version 0.1.14 replaces the direct Mercury connection. You do not need a Mercury API token.
+If you created one in 0.1.13, revoke it at Mercury. Delete its local copy from the home screen.
+Older computer connections remain active until disconnected. Stop the old connector before running
+`python3 ~/Downloads/mr-finance.pyz disconnect --book personal`. Repeat for `company` if needed.
+Versions before 0.1.10 use a different Android package. Check that Obtainium tracks `org.moqui.mrfinance`.
 
 ## Install on Android
 

@@ -10,8 +10,8 @@ android {
         applicationId = "org.moqui.mrfinance"
         minSdk = 26
         targetSdk = 37
-        versionCode = 14
-        versionName = "0.1.13"
+        versionCode = 15
+        versionName = "0.1.14"
     }
     sourceSets.main {
         manifest.srcFile 'AndroidManifest.xml'
@@ -20,6 +20,7 @@ android {
     }
 }
 dependencies {
+    implementation 'com.plaid.link:sdk-core:6.4.0'
     implementation 'androidx.activity:activity:1.12.4'
     implementation 'com.google.code.gson:gson:2.13.2'
     testImplementation 'junit:junit:4.13.2'
