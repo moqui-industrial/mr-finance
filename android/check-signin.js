@@ -41,14 +41,36 @@ window.moquiDesktop = {
     }
 };
 check(!view().includes('Password'), 'no credentials before connection');
+const opened = [], saved = new Map();
+window.localStorage = {
+    getItem: k => saved.get(k), setItem: (k,v) => saved.set(k,v), removeItem: k => saved.delete(k)
+};
+window.moquiDesktop.openExternal = async link => opened.push(link);
+check(view().includes('Open Finance in browser'), 'browser available before native check');
+vm.server = 'https://example.org/qapps/Finance/Overview/';
+await vm.openFinance();
+check(!calls && !saved.size && opened[0] === 'https://example.org/qapps/Finance/Overview', 'browser without probe or storage');
+vm.savePreference(true);
+check(component.data.call({}).server === 'example.org', 'restore only saved server');
+vm.savePreference(false);
+check(!saved.size, 'forget address');
 for (const input of ['http://example.org', 'user@example.org', 'https://example.org?password=a']) {
     vm.server = input;
+    await vm.openFinance();
+    check(opened.length === 1, 'reject unsafe browser link');
     await vm.checkServer();
     check(!calls && vm.phase === 'address', 'reject unsafe input');
 }
 vm.server = ' https://example.org/qapps/Finance/Overview/ ';
 await vm.checkServer();
 check(view().includes('Try again') && !view().includes('Password'), 'timeout recovery');
+check(view().includes('timed out'), 'specific timeout message');
+await vm.openFinance();
+check(opened.length === 2 && !vm.retryOnReturn && vm.phase === 'address', 'browser after timeout');
+const outstanding = vm.checkServer();
+await vm.openFinance();
+await outstanding;
+check(opened.length === 3 && vm.phase === 'address', 'ignore native result after choosing browser');
 blocked = false;
 await vm.checkServer();
 check(view().includes('Password') && !view().includes('Single sign-on'), 'password only');
@@ -89,6 +111,12 @@ vm.username = 'tester';
 check(view().includes('already keeps data') && !view().includes('checkbox'), 'existing personal account');
 vm.offline('certificate rejected');
 check(view().includes('verify this server') && !vm.retryOnReturn, 'TLS warning');
+await vm.openFinance();
+check(opened.length === 3 && !view().includes('Open Finance in browser'), 'no shortcut from certificate error');
+vm.editAddress();
+window.moquiDesktop.openExternal = async () => { throw new Error('No browser'); };
+await vm.openFinance();
+check(view().includes('https://example.org/qapps/Finance/Overview'), 'manual fallback when browser missing');
 component.beforeUnmount.call(vm);
 check(!listeners.size, 'remove listeners on exit');
 print('Sign-in checks passed');

@@ -29,6 +29,3 @@
 .body--dark .mf-entry { --ink:#f9faf9; --surface:#161b1a; --muted:#c3cdcb; --accent:#78e2c9; --line:#54615d; }
 .body--dark .mf-alert { color:#ffa396; }
 .mf-entry > form { display:block; }
-.mf-entry .mf-steps { padding-left:22px; color:var(--muted); }
-.mf-entry .mf-steps li { padding-left:4px; margin-bottom:12px; }
-.mf-entry .mf-steps li::marker { font-weight:700; color:var(--accent); }

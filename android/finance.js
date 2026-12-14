@@ -1,6 +1,7 @@
 // Customize the bundled sign-in screen. Authentication and MFA stay in the native client.
 (function (moqui) {
     "use strict";
+    const savedKey = "finance.httpsServer";
     const entry = moqui.qvtBundled["Shell/SignIn"];
     const make = entry.make.bind(entry);
     const connectionError = /could not be reached|timed out|did not answer|not secure|does not trust|certificate|connection|transport|error sending request/i;
@@ -23,14 +24,19 @@
         const h = Vue.h;
         screen.data = function () {
             const base = original.call(this);
+            let saved = "";
+            try { saved = address(window.localStorage.getItem(savedKey) || ""); } catch (_) {}
+            const resume = !!base.server;
+            if (!resume && !this.asked) base.server = saved;
             return Object.assign(base, {
+                resume, remember: !!saved && saved === base.server, browserError: "", opening: false,
                 deviceMode: base.deviceMode || "shared", phase: "address",
                 reason: "", checked: "", reveal: false, checkId: 0,
                 initialFailure: this.failed || "", retryOnReturn: false
             });
         };
         screen.mounted = function () {
-            if (this.server && !this.asked) this.checkServer();
+            if (this.resume && !this.asked) this.checkServer();
             this.clearReveal = () => { if (document.hidden) this.reveal = false; };
             document.addEventListener("visibilitychange", this.clearReveal);
             this.resumeCheck = () => {
@@ -52,9 +58,38 @@
             }
         };
         Object.assign(screen.methods, {
+            savePreference(remember) {
+                this.remember = remember;
+                try {
+                    if (remember) window.localStorage.setItem(savedKey, address(this.server));
+                    else window.localStorage.removeItem(savedKey);
+                } catch (_) { this.remember = false; }
+            },
+            async openFinance() {
+                if (this.opening || this.busy || this.reason === "tls") return;
+                const server = address(this.server);
+                if (!server) {
+                    this.reason = "Enter a server name or an HTTPS Finance link.";
+                    return;
+                }
+                this.checkId++;
+                this.retryOnReturn = false;
+                this.server = server;
+                this.phase = "address";
+                this.password = this.code = this.browserError = this.reason = "";
+                this.reveal = false;
+                this.opening = true;
+                if (this.remember) this.savePreference(true);
+                try {
+                    await window.moquiDesktop.openExternal("https://" + server + "/qapps/Finance/Overview");
+                } catch (_) {
+                    this.browserError = "Couldn’t open a browser. Open this link in your browser: https://" + server + "/qapps/Finance/Overview";
+                } finally { this.opening = false; }
+            },
             editAddress() {
                 this.checkId++;
                 this.back();
+                this.browserError = "";
                 this.initialFailure = this.password = this.username = this.checked = this.reason = "";
                 this.providers = [];
                 this.phase = "address";
@@ -62,13 +97,16 @@
             },
             offline(detail) {
                 this.phase = "offline";
-                this.reason = /certificate|secure|trust|tls/i.test(detail) ? "tls" : "network";
-                this.retryOnReturn = this.reason === "network";
+                this.reason = /certificate|not secure|untrusted|invalid peer|tls handshake/i.test(detail) ? "tls" :
+                    /lookup|resolve|dns error/i.test(detail) ? "dns" :
+                    /timed out|timeout/i.test(detail) ? "timeout" :
+                    /refused/i.test(detail) ? "refused" : "network";
+                this.retryOnReturn = this.reason !== "tls";
                 this.password = "";
                 this.reveal = false;
             },
             async checkServer() {
-                if (this.busy || this.phase === "checking") return;
+                if (this.busy || this.opening || this.phase === "checking") return;
                 const server = address(this.server);
                 if (!server) {
                     this.phase = "address";
@@ -76,7 +114,8 @@
                     return;
                 }
                 const id = ++this.checkId;
-                this.reason = this.error = "";
+                this.reason = this.error = this.browserError = "";
+                if (this.remember) this.savePreference(true);
                 this.server = server;
                 this.retryOnReturn = false;
                 this.phase = "checking";
@@ -112,9 +151,9 @@
             const field = (label, key, attrs, extra) => h("div", { class: "mf-field" }, [
                 h("label", { for: "mf-" + key }, label),
                 h("div", { class: "mf-input" }, [
-                    h("input", { id: "mf-" + key, key, value: vm[key], disabled: vm.busy,
+                    h("input", { id: "mf-" + key, key, value: vm[key], disabled: vm.busy || vm.opening,
                         autocapitalize: "none", autocorrect: "off", spellcheck: false,
-                        onInput: e => { vm[key] = e.target.value; vm.reason = ""; vm.initialFailure = ""; vm.error = ""; },
+                        onInput: e => { vm.browserError = ""; vm[key] = e.target.value; vm.reason = ""; vm.initialFailure = ""; vm.error = ""; },
                         ...attrs }), extra
                 ])
             ]);
@@ -130,10 +169,17 @@
             if (addressStep) {
                 title = "Connect to your books";
                 items = [
-                    text("Paste your Finance link or enter the server address you use to sign in to MR Moqui."),
+                    text("Use your browser’s existing sign-in or sign in separately in the app."),
                     field("Server address", "server", { placeholder: "example.com", inputmode: "url",
                         autocomplete: "url", enterkeyhint: "go" }),
-                    alert(vm.reason), primary("Continue", !vm.server.trim()),
+                    h("label", { class: "mf-remember" }, [
+                        h("input", { type: "checkbox", checked: vm.remember, disabled: vm.opening,
+                            onChange: e => vm.savePreference(e.target.checked) }),
+                        "Remember this server on this phone"
+                    ]),
+                    alert(vm.reason || vm.browserError),
+                    primary(vm.opening ? "Opening…" : "Open Finance in browser", !vm.server.trim() || vm.opening),
+                    button("Sign in through the app", vm.checkServer, "provider", !vm.server.trim() || vm.opening),
                     ...vm.accounts.map(a => h("div", { class: "mf-host", key: a.id }, [
                         button((a.display || a.username) + " · " + (a.serverName || a.server), () => vm.selectBook(a)),
                         button("Remove", () => vm.remove(a))
@@ -141,18 +187,23 @@
                 ];
             } else if (vm.phase === "checking") {
                 title = "Checking connection";
-                items = [host, h("progress", { "aria-label": title }), text("Checking your server before sign-in…")];
+                items = [host, h("progress", { "aria-label": title }), text("Checking your server before sign-in…"),
+                    button("Open Finance in browser", vm.openFinance, "provider")];
             } else if (vm.phase === "offline") {
                 const tls = vm.reason === "tls";
-                title = tls ? "Can’t verify this server" : "Can’t reach your server";
+                title = tls ? "Can’t verify this server" : "App connection failed";
+                const explanation = {
+                    dns: "The app couldn’t find the server address.",
+                    timeout: "The app timed out waiting for the server.",
+                    refused: "The server refused the app’s connection.",
+                    network: "The app couldn’t connect to this address."
+                };
                 items = [host, h("div", { role: "alert" }, tls
                     ? [text("Check the address and your phone’s date and time. Ask your administrator to check the HTTPS certificate.")]
-                    : [h("ol", { class: "mf-steps" }, [
-                        h("li", "Check the address and your Wi-Fi or mobile data."),
-                        h("li", "Using Tailscale? Sign in to the right network and make sure Mr. Finance can use the VPN."),
-                        h("li", "Return here to reconnect automatically or tap Try again.")
-                    ])]),
-                    primary("Try again")];
+                    : [text(explanation[vm.reason] + " You can still try your browser."),
+                       text("If the browser works, check whether your VPN excludes Mr. Finance.")]),
+                    !tls && button("Open Finance in browser", vm.openFinance, "primary"),
+                    button("Try again", vm.checkServer, tls ? "primary" : "provider")];
             } else if (vm.codeAsk) {
                 title = "Verify your sign-in";
                 items = [text(vm.codeAsk.text), field("Verification code", "code", { autocomplete: "one-time-code" }),
@@ -184,7 +235,8 @@
                 h("form", { key: vm.phase + !!vm.codeAsk, onSubmit: e => {
                     e.preventDefault();
                     if (vm.busy || vm.waiting) return;
-                    if (addressStep || vm.phase === "offline") return vm.checkServer();
+                    if (addressStep) return vm.openFinance();
+                    if (vm.phase === "offline") return vm.checkServer();
                     if (vm.phase !== "login" || vm.checked !== vm.server) return;
                     vm.reveal = false;
                     if (savedPersonal) vm.deviceMode = "personal";

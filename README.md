@@ -11,17 +11,19 @@ See the [private hardware preview](private/README.md) for separate local books a
 3. Return to the installer. Tap **Install**, then **Open**. You can turn off the browser permission now.
 4. In Obtainium, tap **Add App**. Paste `https://github.com/moqui/mr-finance` into **App source URL**.
 5. Tap **Add**, then **Install**. If prompted, allow installs from Obtainium and return to confirm.
-6. Open **Mr. Finance**. Enter the MR Moqui server address. Tap **Continue**.
-7. Verify the displayed address. Enter your username and password. Tap **Sign in**. Enter a verification code if requested.
+6. Open **Mr. Finance**. Enter your server address or paste your Finance overview link.
+7. Tap **Open Finance in browser**. Choose the browser where you normally sign in. Verify the address before signing in.
 8. Select an organization in Banking. Return to Finance and tap **Check again**.
 
-The Android app checks the server before it asks for credentials. If your server requires a VPN, connect it first.
+The browser opens the HTTPS Finance overview without waiting for an app connection check. Browser sessions stay in the browser.
+**Remember this server** saves the server address on this phone. Clear it to forget the saved address.
+For a separate session, tap **Sign in through the app**. The app checks the server before asking for credentials.
+If your server requires a VPN, connect it first. Check the VPN’s app exclusions if only the browser works.
 If the check fails, verify the address and VPN, then tap **Try again**. Use **Change** to correct the address.
 Single sign-on appears only when the server offers it. New accounts default to shared-device storage.
 A previously saved personal account keeps its storage policy until you remove it.
 
 The ARM64 Android build uses MR Moqui's mobile client with a Finance sign-in screen.
-After an update from the browser version, sign in again. Browser sessions stay in the browser.
 The shared mobile client includes communication features and requests their permissions. Banking does not require access to contacts, microphone or location.
 Finance needs a network connection. Without an active organization, it shows setup instructions.
 The [Mercury setup guide](feeds/README.md) explains the separate read-only Plaid connection.
