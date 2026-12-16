@@ -1,12 +1,18 @@
 # Mr. Finance
 
-Connect Mercury with Plaid Link on Android. View balances and the last 30 days of transactions.
+Mr. Finance is a personal finance app designed to bring all your accounts together through your own Plaid plan. The goal is to see every transaction, categorize spending, set budgets and track savings goals while you control your data.
+
+The Android preview connects only to Mercury. It shows balances and the last 30 days of transactions.
+The [self-hosted workspace](plan/workflows.md) supports categories, monthly budgets and savings goals for imported statements.
+It does not receive the Android feed.
 Use your own Plaid project, a screen lock and hardware-backed Android Keystore. No computer or MR Moqui login is required.
 
 **Personal-use preview.** [Plaid advises against creating Link tokens on mobile](https://plaid.com/docs/link/android/).
 This phone-only build makes that call directly. A compromised phone or malicious update can capture your project secret and account tokens.
 Never enter shared, employer or customer credentials. Use a dedicated personal project only if you accept this risk.
 The banking tests use simulated responses. Verify authenticated unlock on your device before entering real keys.
+
+[Android guide](docs/Android.md) · Installation, first use and troubleshooting
 
 ## Connect Mercury
 
