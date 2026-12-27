@@ -200,6 +200,8 @@ class FinanceActivity : ComponentActivity() {
         org.moqui.mobile.IssueReport.stopSharing()
         setup = false
         sensitive = false
+        linking = false
+        updating = false
         scroll.removeCallbacks(idleLock)
         probe?.let { runCatching { it.store.remove() } }
         probe = null
