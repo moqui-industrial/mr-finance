@@ -2,7 +2,7 @@
 
 Mr. Finance is a personal finance app designed to bring all your accounts together through your own Plaid plan. The goal is to see every transaction, categorize spending, set budgets and track savings goals while you control your data.
 
-The Android preview connects only to Mercury. It shows balances and the last 30 days of transactions.
+Connect a supported US institution with Plaid Link on Android. New links request up to 730 days of history.
 The [self-hosted workspace](plan/workflows.md) supports categories, monthly budgets and savings goals for imported statements.
 It does not receive the Android feed.
 Use your own Plaid project, a screen lock and hardware-backed Android Keystore. No computer or MR Moqui login is required.
@@ -14,18 +14,46 @@ The banking tests use simulated responses. Verify authenticated unlock on your d
 
 [Android guide](docs/Android.md) · Installation, first use and troubleshooting
 
-## Connect Mercury
+## Connect an institution
 
 1. Tap **Set up my Plaid Trial**. [Sign up](https://dashboard.plaid.com/signup) and [apply for Trial](https://dashboard.plaid.com/trial-plan) with Transactions. Wait for production access.
 2. In [API settings](https://dashboard.plaid.com/developers/api), add `org.moqui.mrfinance` under **Allowed Android package names**. Save.
 3. Open the default [Link customization](https://dashboard.plaid.com/link). Choose your Data Transparency use case. Enable multiple accounts in Account Select. Publish.
 4. Tap **Enter Plaid keys**. Copy your client ID and Production secret from [Build → Keys](https://dashboard.plaid.com/developers/keys). Paste each into its field. Clear clipboard history.
-5. Tap **Save and open Plaid**. Unlock the phone. Choose Mercury and authorize your accounts in Link. Unlock again to finish.
+5. Tap **Save and open Plaid**. Unlock the phone. Choose your institution and authorize your accounts in Link. Unlock again to finish.
 6. Tap **Refresh** if Plaid is preparing your history. Use **Add or manage accounts** to change account selection.
 
-Choose **Switch to Company** before linking a business login. Use one Mercury login per view.
+Choose **Switch to Company** before linking a business login. Use each institution login only once.
 Both views share one project and phone unlock. Linking the same login twice can consume an extra Trial slot.
 Use **Plaid settings → Disconnect** for each view before deleting saved keys. Deleting local data cannot revoke a Plaid connection.
+
+## Combine institutions
+
+1. Open **Accounts** and tap **Add another bank**.
+2. Enter a unique nickname. Continue to Plaid and select a different login.
+3. Open **Connections** on the Accounts tab to change account selection or sign in again.
+
+Each connection keeps its own sync position. An unavailable institution retains its last saved data.
+Check the warning and timestamp before using combined totals. Refresh after unlock to update balances.
+Disconnect additional banks before the primary bank. Disconnecting an additional bank removes its transactions and linked goals.
+Historical net worth snapshots remain. Linking the same login twice can duplicate balances.
+
+Open **Review** on the dashboard to check possible duplicates and transfers. The app excludes entries only after confirmation.
+High-confidence categories appear automatically. Saved merchant rules and individual corrections take priority.
+
+## Plan and review your finances
+
+Open the dashboard after unlocking saved accounts. Each view keeps its own encrypted records.
+Disconnecting a view deletes its manual records and saved history too.
+
+- **Goals** tracks savings and debt. Enter progress or select a dedicated account. These goals do not transfer money.
+- **Investments** shows holdings and cost basis when available. Manual holdings need price updates.
+  Sync requires Plaid Investments access and may incur charges. An ordinary refresh does not request holdings.
+  Net worth uses balances. Do not add a linked balance again as a manual asset.
+- **Accounts** includes manual assets and debts. Update their values each month. The last value carries forward.
+- **Recurring** forecasts payments. Check suggested schedules before saving. Forecasts do not create transactions.
+- **Reports** filters saved posted transactions for one to 24 months. Missing data can leave months empty.
+- **Budget** can carry positive and negative category balances across consecutive months with matching categories.
 
 ## Test your phone first
 
@@ -35,6 +63,10 @@ Tap **Test authenticated unlock** to encrypt test data. Tap **Unlock again to ve
 Stop if the test fails. The test never opens your Plaid vault.
 
 ## Protect your keys
+
+After unlock, the app shows the last complete dashboard for that view while it refreshes.
+Check the saved time before using balances. Disconnecting removes that view’s saved data.
+The dashboard shares the encrypted vault with the account tokens.
 
 The app requests StrongBox first and accepts hardware-backed trusted execution as a fallback.
 Android Keystore holds a non-exportable AES key. It wraps a random data key that encrypts the project credentials and Item tokens with AES-GCM.

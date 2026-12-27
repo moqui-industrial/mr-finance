@@ -33,7 +33,6 @@ public final class FinanceActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         desktop=new AtomicFile(new File(getNoBackupFilesDir(),"desktop"));
         replica=new AtomicFile(new File(getNoBackupFilesDir(),"snapshot"));
         try {

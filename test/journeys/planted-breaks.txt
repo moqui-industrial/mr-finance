@@ -1,0 +1,107 @@
+# Planted breaks: each line changes the released source in a copy and names the steps that must then fail.
+# test/run-journeys.sh --planted runs every line. A line fails when its change does not apply, or when a named step
+# still passes. Paths are those of the assembled sources: java/... is android/phone/src/main/java/... of this
+# repository. Format: <step ids, comma-separated> | <file> | <perl substitution>
+cin2h | java/FinanceActivity.kt | s/Use your own Plaid Trial to see balances/Use your Plaid Trial to see balances/
+cin4p | java/FinanceActivity.kt | s/if \(origin\) text\(/if (false) text(/
+cmf3k | java/Plaid.kt | s/addProperty\("android_package_name","org.moqui.mrfinance"\)/addProperty("android_package_name","org.moqui.finance")/
+cmf4l,crf3s,crf4i,cli8f,cma1a | java/Plaid.kt | s/a.field\("name"\) \+ if \(mask.isEmpty\(\)\) "" else "  ••" \+ mask/a.field("name")/
+cmf5u,cub2o | java/FinanceActivity.kt | s/show \{ present\(copy,activeLedger=savedLedger\) \}\n(\s*)return\@Thread/show { present(copy,activeLedger=savedLedger) }/
+cmf6r,crf1r,cub7r | java/FinanceActivity.kt | s/copy.label\(\)\+" · Refreshing…"/copy.label()/
+cmf8d,cvd1h | java/FinanceActivity.kt | s/label\(cell,if\(i==0\)"Dashboard" else name/label(cell,if(i==0)"Home" else name/
+cmf9t,csc4u | java/FinanceActivity.kt | s/undoLedger=savedLedger;ledger=edit/undoLedger=edit;ledger=edit/
+cmfab,cpb3r | java/FinanceActivity.kt | s/Plan\(income.text.toString\(\).toBigDecimal\(\),limits,goals.text.toString\(\).toBigDecimal\(\),rollover.isChecked\)/Plan(income.text.toString().toBigDecimal(),limits,goals.text.toString().toBigDecimal()+java.math.BigDecimal.ONE,rollover.isChecked)/
+crf2b | java/FinanceActivity.kt | s/if \(busy.get\(\)\) return home\("Finishing the previous Plaid request. Try again shortly."\)/if (false) return home("")/
+crf3s | java/Plaid.kt | s/for \(item in response.getAsJsonArray\("removed"\)\) \{/for (item in JsonArray()) {/
+crf4i | java/Connections.kt | s/if\(bank.prefix.isEmpty\(\)\)a else a.copy\(id=bank.prefix\+a.id,title=bank.name\+" · "\+a.title\)/if(bank.prefix.isEmpty())a else a.copy(title=bank.name+" · "+a.title)/
+crf5p | java/Plaid.kt | s/ledger.edits.remove\(pending\)\?.let \{ ledger.edits.putIfAbsent\(id,it\) \}/ledger.edits.remove(pending)/
+crf6m | java/Plaid.kt | s/if \(e.reason!="TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION" \|\| attempt==2\)throw e/throw e/
+crf7f | java/Connections.kt | s/if\(all.size==1\)throw e\n(\s*)accounts.addAll\(old\?.accounts.orEmpty\(\)\)/if(all.size==1)throw e/
+crf7f,cvd6a | java/FinanceActivity.kt | s/if\(staleBanks.isNotEmpty\(\)\)line\(attention,"Check connections"/if(false)line(attention,"Check connections"/
+crf8u,crf9l,crfcc,civ5f,plaid-reasons | java/FinanceActivity.kt | s/previous.label\(\) \+ " · Refresh unavailable"/previous.label()/
+crf9l,plaid-reasons | java/FinanceActivity.kt | s/"INVALID_ACCESS_TOKEN" -> "Your connection is invalid. Disconnect it in Plaid settings and reconnect."/"INVALID_ACCESS_TOKEN" -> "Your connection is invalid."/
+crfan,cli3r,cli6w,cli8f,csc3f | java/FinanceActivity.kt | s/if \(previous == null\) home\(message\)/if (previous == null) home()/
+crfbd,crf7f | java/Connections.kt | s/val old=previous\?.copy\(accounts=bank.accounts\(previous\),rows=bank.rows\(previous\)\)/val old=previous?.copy(accounts=bank.accounts(previous),rows=emptyList())/
+crfcc | java/Plaid.kt | s/check\(next.isNotBlank\(\) && \(!more \|\| visited.add\(next\)\)\) \{ "Invalid sync cursor" \}/if(!visited.add(next)) break/
+crfdn,cmc4d | java/Dashboard.kt | s/if\(stale.isNullOrEmpty\(\)\)net\(accounts\) else null/if(stale==null)net(accounts) else null/
+csc1s,cmf9t,cvd1h | java/FinanceActivity.kt | s/copy.label\(\)\+" · Saved locally"/copy.label()/
+csc2b | java/FinanceActivity.kt | s/if\(busy.get\(\)\) \{ text\("Refresh is still running. Try again shortly."\); return \}/if(false) { }/
+csc3f | java/FinanceActivity.kt | s/if\(work==Task.SAVE\)"Could not confirm your local change. Unlock and verify it." else explain\(e\)/explain(e)/
+csc5r | java/Ledger.kt | s/state.add\("ledger:\$book",gson.toJsonTree\(this\)\)/state.add("ledger:\$book",gson.toJsonTree(copy(bills=mutableMapOf())))/
+cub1s,cmc5p,cmc6n,cmc7k,cli8f | java/FinanceActivity.kt | s/action\("Plaid settings",false\) \{ settings\(\) \}/action("Settings",false) { settings() }/
+cub3l | java/FinanceActivity.kt | s/createConfirmDeviceCredentialIntent\("Mr. Finance","Unlock accounts"\)/createConfirmDeviceCredentialIntent("Mr. Finance","Unlock")/
+cub4c,csp6l | java/FinanceActivity.kt | s/if \(!manager.isDeviceSecure\) return home\("Set a PIN or password in Android Settings first."\)/if (false) return home("")/
+cub5b,cli1c | java/FinanceActivity.kt | s/header\("Connect " \+ view\)/header("Connect")/
+cub6v | java/FinanceActivity.kt | s/action\("Reset unavailable vault",false\)/action("Reset vault",false)/
+cub8k,csp8i | java/FinanceActivity.kt | s/scroll.postDelayed\(idleLock, 120_000\)/scroll.postDelayed(idleLock, 240_000)/
+cub8k | java/FinanceActivity.kt | s/if \(!legacy && !linking && !setup && prompt == null\) \{\n\s*home\(\)\n\s*\}/Unit/
+cub8k | java/FinanceActivity.kt | s/if \(sensitive\) armLock\(\)//
+cub9o | java/FinanceActivity.kt | s/if \(event.flags and blocked != 0\) return false/if (false) return false/
+csp1g | java/FinanceActivity.kt | s/open\("trial-plan"\)/open("trial")/
+csp2b | java/FinanceActivity.kt | s/Toast.makeText\(this,"Visit dashboard.plaid.com\/" \+ path,Toast.LENGTH_LONG\).show\(\)/Unit/
+csp3k | java/FinanceActivity.kt | s/clipboard.clearPrimaryClip\(\)/Unit/
+csp3k | java/FinanceActivity.kt | s/inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD/inputType = InputType.TYPE_CLASS_TEXT/
+csp4v | java/FinanceActivity.kt | s/if \(cid.length !in 8..256\)/if (cid.length !in 7..256)/
+csp4v | java/FinanceActivity.kt | s/key.length !in 16..256/key.length !in 15..256/
+csp5s | java/Vault.kt | s/File\(context.noBackupFilesDir, alias\)/File(context.filesDir, alias)/
+csp8i | java/FinanceActivity.kt | s/secretInput\?.text\?.clear\(\)\n(\s*)if \(!legacy/if (!legacy/
+cli2t | java/Plaid.kt | s/addProperty\("days_requested",730\)/addProperty("days_requested",90)/
+cli3r,plaid-reasons | java/FinanceActivity.kt | s/"INVALID_FIELD","INVALID_CONFIGURATION","INVALID_ANDROID_PACKAGE_NAME" -> /"INVALID_FIELD","INVALID_CONFIGURATION" -> /
+cli3r | java/FinanceActivity.kt | s/linking = false; home\("Could not open Plaid. Try again."\)/linking = false; home()/
+cli4l,cli2t,cmf3k,csp5s | java/FinanceActivity.kt | s/header\(if \(work == Task.VIEW \|\| work==Task.CACHED\) "Opening accounts…" else "Checking Plaid…"\)/header("Opening accounts…")/
+cli5x | java/FinanceActivity.kt | s/return\@registerForActivityResult home\("Plaid closed. Open your accounts to try again."\)/return\@registerForActivityResult home()/
+cli5x | java/FinanceActivity.kt | s/if \(!linking\) return\@registerForActivityResult home\("Session expired. Open your accounts again."\)/if (false) return\@registerForActivityResult home("")/
+cli6w | java/Plaid.kt | s/if \(item.field\("institution_id"\) != institution\) throw PlaidFailure\("WRONG_BANK"\)//
+cli8f,plaid-reasons | java/FinanceActivity.kt | s/"Plaid is preparing transactions. Refresh in a few minutes."/"Plaid is preparing transactions."/
+cvd2w | java/FinanceActivity.kt | s/dock.addView\(cell,LinearLayout.LayoutParams\(0,dp\(66\),if\(i==2\)1.35f else 1f\)\)/dock.addView(cell,LinearLayout.LayoutParams(dp(80),dp(66)))/
+cvd3m,crc4m | java/FinanceActivity.kt | s/step\("›","Next month"\)\{month=month.plusMonths\(1\)\}/step("›","Next month"){month=month.plusMonths(2)}/
+cvd5n | java/FinanceActivity.kt | s/label\(worth,"Monthly history starts with two saved balances.",13,gray\)/label(worth,"",13,gray)/
+cvd5n | java/FinanceActivity.kt | s/val change=series.last\(\).second-series.first\(\).second/val change=series.last().second/
+cvd6a,crc6n | java/FinanceActivity.kt | s/if\(upcoming!=null\)line\(attention/if(upcoming!=null && false)line(attention/
+cvd8t | java/FinanceActivity.kt | s/label\(review,"No transactions for \$period",14,gray\)/label(review,"No transactions",14,gray)/
+cvd8t,ctr4a,cmf8d | java/Ledger.kt | s/if \(decision==null\) result.review\+\+//
+cvdar | java/FinanceActivity.kt | s/\{transactions\(name,all=name\)\}/{transactions(name)}/
+ctr1l,ctr4a,ctr9p | java/FinanceActivity.kt | s/"Auto · "\+r.suggested/"Auto "+r.suggested/
+ctr1l | java/FinanceActivity.kt | s/items.filter\{it.status=="Posted" && ledger.choice\(it\)\?.excluded!=true\}.sumOf/items.sumOf/
+ctr2s | java/FinanceActivity.kt | s/d\?.note.orEmpty\(\),r.status\)/r.status)/
+ctr3r | java/FinanceActivity.kt | s/\(!reviewOnly \|\| d==null && r.status=="Posted"\)/(!reviewOnly || d==null)/
+ctr4a | java/Plaid.kt | s/it.field\("confidence_level"\) in setOf\("HIGH","VERY_HIGH"\)/it.field("confidence_level") in setOf("LOW","HIGH","VERY_HIGH")/
+ctr5e | java/FinanceActivity.kt | s/commit \{ it.edits\[id\]=Decision\(name,note.text.toString\(\),exclude.isChecked,second,amount\) \}/commit { it.edits[id]=Decision(name,"",exclude.isChecked,second,amount) }/
+ctr6c | java/FinanceActivity.kt | s/amount>=r.amount.substringBefore\(" "\).toBigDecimal\(\).abs\(\)/amount>r.amount.substringBefore(" ").toBigDecimal().abs()/
+ctr7n | java/FinanceActivity.kt | s/val id=r.id \?: return\@detail text\("Refresh once to enable edits."\).let\{\}/val id=r.id ?: return\@detail/
+ctr8u,ctr9p | java/FinanceActivity.kt | s/if\(name.isNotEmpty\(\)\)commit \{ it.rules\[r.name.lowercase\(\)\]=name \}/if(name.isNotEmpty())commit { it.rules[r.name]=name }/
+ctr9p | java/Ledger.kt | s/edits\[e.id\] \?: rules\[e.name.lowercase\(\)\]\?.let \{ Decision\(it\) \}/rules[e.name.lowercase()]?.let { Decision(it) } ?: edits[e.id]/
+ctras | java/Ledger.kt | s/result.add\(category,part-value\)/result.add(category,-value)/
+crm2d | java/FinanceActivity.kt | s/line\(card,"Exclude second","Confirm",teal\)\{exclude\(listOf\(pair.second\)\)\}/line(card,"Exclude second","Confirm",teal){exclude(listOf(pair.first))}/
+crm4k | java/FinanceActivity.kt | s/line\(card,"Keep both","Dismiss",gray\)\{commit\{it.dismissed.add\(pair.key\)\}\}/line(card,"Keep both","Dismiss",gray){commit{}}/
+crm5n | java/Connections.kt | s/if\(r.status!="Posted" \|\| /if(/
+crm5n | java/FinanceActivity.kt | s/"No more possible matches"/"No matches"/
+crc1v | java/FinanceActivity.kt | s/"Forecast only. Posted transactions determine spending."/"Forecast only."/
+crc2a | java/FinanceActivity.kt | s/require\(item.name.isNotEmpty\(\) && item.amount.signum\(\)>0\)/require(item.name.isNotEmpty())/
+crc4m | java/Planning.kt | s/if\(interval==0\)return listOf\(start.plusMonths\(offset\)\)/if(interval==0)return listOf(start.plusDays(30*offset))/
+crc5s | java/FinanceActivity.kt | s/label\(possible,"Review possible subscriptions"/label(possible,"Possible subscriptions"/
+crc5s | java/FinanceActivity.kt | s/edit\(old=Bill\(name,currency,amount,recent.at,0\)\)/edit(old=Bill(name,currency,amount,items.minBy{it.at}.at,0))/
+cmc1l,cmc3r,cmc4d | java/FinanceActivity.kt | s/line\(linkedBanks,bank.name,"Manage",teal\)/line(linkedBanks,bank.name,"Edit",teal)/
+cmc2a | java/FinanceActivity.kt | s/banks.any\{it.name.equals\(value,true\)\}/banks.any{it.name==value}/
+cmc3r | java/Plaid.kt | s/addProperty\("access_token",token\(book\)\)\n(\s*)add\("update"/add("update"/
+cmc4d | java/Connections.kt | s/ledger.edits.keys.removeAll\{bank.owns\(it\)\}/ledger.edits.clear()/
+cmc4d | java/Connections.kt | s/rows=previous.rows.filterNot\{bank.owns\(it.id\)\}/rows=previous.rows/
+cmc5p | java/FinanceActivity.kt | s/if\(source==view && sources.size>1\)\{/if(false){/
+cmc6n | java/FinanceActivity.kt | s/home\(if \(connected\) "Disconnected." else "No connection for this view."\)/home(if (connected) "Disconnected." else "")/
+cmc7k | java/FinanceActivity.kt | s/throw PlaidFailure\("LINKED"\)/Unit/
+cpb1n | java/FinanceActivity.kt | s/"Plan your income, goals and spending for \$period."/"Plan your budget."/
+cpb2c | java/FinanceActivity.kt | s/if\(source==null\)summary.spending.keys.filter\{it!="Uncategorized"\}.forEach\{add\(it\)\}//
+cpb2c | java/FinanceActivity.kt | s/tap\(remove\)\{entries.remove\(item\);fields.removeView\(row\)\}/tap(remove){entries.remove(item)}/
+cpb3r | java/FinanceActivity.kt | s/if\(next.rollover\)label\(preview,"Category rollover enabled",14,teal\)//
+cpb4b | java/FinanceActivity.kt | s/limits.keys.none\{it.equals\(name,true\)\}/limits.keys.none{it==name}/
+cpb5v | java/FinanceActivity.kt | s/if\(plan.rollover\)line\(summaryBox,"Carried forward",money\(extra\)\)//
+cpb5v | java/Planning.kt | s/if\(!plan.rollover\)return emptyMap\(\)/return emptyMap()/
+cpb7p | java/FinanceActivity.kt | s/ledger.plans\["\$\{month.minusMonths\(1\)\} \$currency"\]/ledger.plans["\${month.minusMonths(2)} \$currency"]/
+cpb8g,cvd6a | java/FinanceActivity.kt | s/if\(plan!=null && remaining<zero\)line\(attention,"Over budget"/if(false)line(attention,"Over budget"/
+cma1a | java/FinanceActivity.kt | s/label\(group,type.replaceFirstChar\{it.uppercase\(\)\},17,ink,true\)/label(group,type,17,ink,true)/
+cma2d,cma3l | java/FinanceActivity.kt | s/ManualAsset\(title,currency,debt.isChecked/ManualAsset(title,currency,false/
+cma3l | java/FinanceActivity.kt | s/if\(old!=null\)action\("Remove from all months",false\)\{commit\{it.assets.remove\(id\)\}\}/if(old!=null)action("Remove from all months",false){commit{}}/
+civ3a | java/FinanceActivity.kt | s/line\(card,"Unrealized gain",money\(gain\)/line(card,"Gain",money(gain)/
+civ4s | java/FinanceActivity.kt | s/copy.label\(\)\+" · Holdings updated"/copy.label()/
+# the fix of the cli5x expected failure (a lock ends the Plaid Link session): the step must notice
+cli5x | java/FinanceActivity.kt | s/generation\+\+\n(\s*)selectedBank=null/generation++\n${1}linking=false\n${1}selectedBank=null/

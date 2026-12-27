@@ -1,3 +1,4 @@
+import csv
 import io
 import os
 import unittest
@@ -55,6 +56,43 @@ class StatementTest(unittest.TestCase):
             self.assertEqual(first["cursor"], "2")
             with self.assertRaises(ValueError):
                 collect(bank, "i", "B", first, call=api)
+
+    @patch.dict(os.environ, PLAID_SANDBOX_ACCESS_TOKEN="synthetic")
+    def test_failed_page_replays_from_last_complete_statement(self):
+        previous = dict(binding=["macu", "i", "A"], cursor="saved", corrections={},
+                        rows={"old": ["2026-04-01", "-5.00", "Market"]})
+        item = dict(transaction_id="new", account_id="A", amount=8, name="Cafe",
+                    date="2026-04-09", pending=False, iso_currency_code="USD")
+        cursors = []
+
+        def api(path, params):
+            self.assertEqual(path, "transactions/sync")
+            cursors.append(params["cursor"])
+            if params["cursor"] == "saved":
+                return dict(added=[item], modified=[], removed=[{"transaction_id": "old"}],
+                            next_cursor="middle", has_more=True)
+            if len(cursors) == 2:
+                raise TimeoutError("Second page lost")
+            return dict(added=[], modified=[dict(item, amount=9)], removed=[],
+                        next_cursor="complete", has_more=False)
+
+        with self.assertRaisesRegex(TimeoutError, "Second page lost"):
+            collect("macu", "i", "A", previous, call=api)
+        self.assertEqual(previous["cursor"], "saved")
+        self.assertEqual(previous["rows"], {"old": ["2026-04-01", "-5.00", "Market"]})
+        self.assertEqual(previous["corrections"], {})
+
+        recovered = collect("macu", "i", "A", previous, call=api)
+        self.assertEqual(cursors, ["saved", "middle", "saved", "middle"])
+        self.assertEqual(recovered["cursor"], "complete")
+        self.assertEqual(recovered["corrections"], {
+            "old": {"original": ["2026-04-01", "-5.00", "Market"], "replacement": None}
+        })
+        out = io.StringIO()
+        write_csv(recovered, out)
+        out.seek(0)
+        self.assertEqual([(r["Date"], r["Amount"], r["Description"]) for r in csv.DictReader(out)],
+                         [("2026-04-09", "-9.00", "Cafe")])
 
     @patch.dict(os.environ, PLAID_SANDBOX_ACCESS_TOKEN="synthetic")
     def test_institution_mismatch(self):

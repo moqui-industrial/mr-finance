@@ -1,0 +1,21 @@
+# The reason the app shows for each Plaid error code after a failed refresh: <error code, or network> | <reason>
+INVALID_API_KEYS | Check your client ID and Production secret in Plaid.
+INVALID_CREDENTIALS | Check your client ID and Production secret in Plaid.
+MERCURY_UNAVAILABLE | Mercury Transactions is unavailable for this project. Check Trial approval.
+WRONG_BANK | The selected bank could not be verified.
+CHECK_CONNECTION | Check your Plaid dashboard for an active connection before trying again.
+PRODUCT_NOT_READY | Plaid is preparing transactions. Refresh in a few minutes.
+ITEM_LOGIN_REQUIRED | Tap Manage accounts and sign in again.
+PENDING_EXPIRATION | Tap Manage accounts and sign in again.
+PENDING_DISCONNECT | Tap Manage accounts and sign in again.
+INVALID_FIELD | Check the Android package and publish your Link settings in Plaid.
+INVALID_CONFIGURATION | Check the Android package and publish your Link settings in Plaid.
+INVALID_ANDROID_PACKAGE_NAME | Check the Android package and publish your Link settings in Plaid.
+INVALID_ACCESS_TOKEN | Your connection is invalid. Disconnect it in Plaid settings and reconnect.
+INVALID_PRODUCT | Check production access to Transactions in your Plaid dashboard.
+PRODUCTS_NOT_SUPPORTED | Check production access to Transactions in your Plaid dashboard.
+ACCESS_NOT_GRANTED | Check production access to Transactions in your Plaid dashboard.
+LINKED | Disconnect both views before deleting your keys.
+RATE_LIMIT_EXCEEDED | Could not finish the Plaid request. Check network access and your Plaid project.
+INTERNAL_SERVER_ERROR | Could not finish the Plaid request. Check network access and your Plaid project.
+network | Could not finish the Plaid request. Check network access and your Plaid project.

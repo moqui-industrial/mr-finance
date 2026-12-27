@@ -14,6 +14,23 @@ class EnvelopeTest {
         else cipher.init(Cipher.ENCRYPT_MODE,hardwareStandIn)
         return Envelope.open(cipher,input,{ disk },{ disk = it })
     }
+    @Test fun savedDashboardIsEncryptedAndScoped() {
+        val input = Plaid.project("client","secret").toString().toByteArray()
+        val copy = Dashboard(1234,listOf(Account("id","private-title","100")),listOf(Entry("date","title","merchant","1","pending")))
+        open(input).use {
+            it.state.addProperty("Personal","access")
+            it.state.addProperty("Company","other")
+            copy.save(it.state,"Personal")
+            it.persist()
+        }
+        assertFalse(String(disk).contains("private-title"))
+        open().use {
+            assertEquals(copy,Dashboard.read(it.state,"Personal"))
+            assertNull(Dashboard.read(it.state,"Company"))
+            Plaid(it.state) { _,_ -> com.google.gson.JsonObject() }.remove("Personal")
+            assertFalse(it.state.has("dashboard:Personal"))
+        }
+    }
     @Test fun roundTripAndTamper() {
         val input = Plaid.project("client","test-secret").toString().toByteArray()
         open(input).use { it.persist() }
